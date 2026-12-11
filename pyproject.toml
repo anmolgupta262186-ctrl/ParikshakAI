@@ -1,0 +1,19 @@
+[project]
+name = "parikshakai"
+version = "0.1.0"
+description = "Adaptive test prioritization and optimization"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[project.scripts]
+parikshakai = "parikshakai.cli:main"
+
+[build-system]
+requires = ["uv_build==0.11.28"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = ["pytest>=8,<10"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

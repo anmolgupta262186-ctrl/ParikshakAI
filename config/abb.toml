@@ -1,0 +1,22 @@
+raw_dir = "../data/raw"
+output_dir = "../data/normalized"
+
+[split]
+train_percent = 70
+validation_percent = 15
+
+[datasets.paintcontrol]
+filename = "paintcontrol.csv"
+revision = "85bae8b6dd58ef7d49c4c15690ba628a5187d4f7"
+url = "https://raw.githubusercontent.com/yourkevin/atcs-data/85bae8b6dd58ef7d49c4c15690ba628a5187d4f7/paintcontrol.csv"
+size_bytes = 13631061
+sha256 = "cdf4c0c2bca580acaf7981f2608258cdf480ca821c88aa2eca6c2333c5c6b11a"
+published_records = 25594
+
+[datasets.iofrol]
+filename = "iofrol.csv"
+revision = "85bae8b6dd58ef7d49c4c15690ba628a5187d4f7"
+url = "https://raw.githubusercontent.com/yourkevin/atcs-data/85bae8b6dd58ef7d49c4c15690ba628a5187d4f7/iofrol.csv"
+size_bytes = 2417700
+sha256 = "4efd94e87d4d3dca26970db5d4a5d7b0db75e5eb0c0cc1cc2807e5ad93a627b4"
+published_records = 30319
