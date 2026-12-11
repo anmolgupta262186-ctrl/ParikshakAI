@@ -16,7 +16,7 @@ ParikshakAI is a local CI test prioritization workbench. It ranks tests using ea
 - Verified bounded exact Knapsack against 120 exhaustive-search comparisons and measured 7.99 ms median count scheduling for 10,000 synthetic candidates.
 - Verified controlled adaptive promotion and rollback and exercised both pytest modes on ParikshakAI and ContextForge with full required node coverage.
 
-This proposed release includes original source, source pins, reproduction instructions, and screenshots. Keep industrial data and derived artifacts local. Known DVC dependency advisories constrain usage to a trusted local environment. Hosted CI and Docker runtime verification remain pending. [Technical audit](FINAL_AUDIT.md) · [Security policy](../SECURITY.md) · [Data attribution](THIRD_PARTY.md)
+This proposed release includes original source, source pins, reproduction instructions, and screenshots. Keep industrial data and derived artifacts local. Known DVC dependency advisories constrain usage to a trusted local environment. Hosted CI passed successfully. Docker runtime verification remains pending. [Technical audit](FINAL_AUDIT.md) · [Security policy](../SECURITY.md) · [Data attribution](THIRD_PARTY.md)
 
 ## Resume bullets
 

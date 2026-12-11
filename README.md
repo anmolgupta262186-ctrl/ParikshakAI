@@ -1,5 +1,7 @@
 # ParikshakAI
 
+[![CI](https://github.com/anmolgupta262186-ctrl/ParikshakAI/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/anmolgupta262186-ctrl/ParikshakAI/actions/workflows/ci.yml)
+
 ParikshakAI ranks tests by failure risk and builds execution plans under count or estimated-cost budgets. It combines a standalone pytest integration, an offline industrial benchmark, a local model lifecycle, and a React dashboard.
 
 Large CI suites can leave developers waiting for failures buried late in the run. ParikshakAI uses evidence available before execution to decide which tests should run first. Its pytest workflow also executes deferred tests, preserving required test coverage and failure exit status.
