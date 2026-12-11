@@ -1,0 +1,4 @@
+[core]
+    site_cache_dir = data/dvc-site-cache
+    check_update = false
+    autostage = false

@@ -1,0 +1,262 @@
+schema: '2.0'
+stages:
+  ingest:
+    cmd: uv run --locked parikshakai --snapshot-dir
+      data/m4-reproduction/normalized ingest
+    deps:
+    - path: config/abb.toml
+      hash: md5
+      md5: e3b704a9164ccff5890a0474ff86b9a7
+      size: 797
+    - path: data/raw/iofrol.csv
+      hash: md5
+      md5: 038c30b52e983d0f78dbff197bc808d9
+      size: 2417700
+    - path: data/raw/paintcontrol.csv
+      hash: md5
+      md5: 4424dedf659f54388611aba9316b2b78
+      size: 13631061
+    - path: src/parikshakai
+      hash: md5
+      md5: 11b53f8a8f302c6364ef1adddeb18394.dir
+      size: 131546
+      nfiles: 19
+    - path: uv.lock
+      hash: md5
+      md5: 1e13342feba486ae7fcca63d395b2662
+      size: 243456
+    params:
+      config/abb.toml:
+        datasets:
+          paintcontrol:
+            filename: paintcontrol.csv
+            revision: 85bae8b6dd58ef7d49c4c15690ba628a5187d4f7
+            url:
+              https://raw.githubusercontent.com/yourkevin/atcs-data/85bae8b6dd58ef7d49c4c15690ba628a5187d4f7/paintcontrol.csv
+            size_bytes: 13631061
+            sha256:
+              cdf4c0c2bca580acaf7981f2608258cdf480ca821c88aa2eca6c2333c5c6b11a
+            published_records: 25594
+          iofrol:
+            filename: iofrol.csv
+            revision: 85bae8b6dd58ef7d49c4c15690ba628a5187d4f7
+            url:
+              https://raw.githubusercontent.com/yourkevin/atcs-data/85bae8b6dd58ef7d49c4c15690ba628a5187d4f7/iofrol.csv
+            size_bytes: 2417700
+            sha256:
+              4efd94e87d4d3dca26970db5d4a5d7b0db75e5eb0c0cc1cc2807e5ad93a627b4
+            published_records: 30319
+        split:
+          train_percent: 70
+          validation_percent: 15
+    outs:
+    - path: data/m4-reproduction/normalized
+      hash: md5
+      md5: 0769c7e9ea62e934d12934658796642d.dir
+      size: 9785344
+      nfiles: 2
+  features:
+    cmd: uv run --locked parikshakai --snapshot-dir
+      data/m4-reproduction/normalized features --output
+      data/m4-reproduction/features
+    deps:
+    - path: config/abb.toml
+      hash: md5
+      md5: e3b704a9164ccff5890a0474ff86b9a7
+      size: 797
+    - path: data/m4-reproduction/normalized
+      hash: md5
+      md5: 0769c7e9ea62e934d12934658796642d.dir
+      size: 9785344
+      nfiles: 2
+    - path: data/raw/iofrol.csv
+      hash: md5
+      md5: 038c30b52e983d0f78dbff197bc808d9
+      size: 2417700
+    - path: data/raw/paintcontrol.csv
+      hash: md5
+      md5: 4424dedf659f54388611aba9316b2b78
+      size: 13631061
+    - path: src/parikshakai
+      hash: md5
+      md5: 11b53f8a8f302c6364ef1adddeb18394.dir
+      size: 131546
+      nfiles: 19
+    - path: uv.lock
+      hash: md5
+      md5: 1e13342feba486ae7fcca63d395b2662
+      size: 243456
+    outs:
+    - path: data/m4-reproduction/features
+      hash: md5
+      md5: c40be236e3d16f86823282f5faed9467.dir
+      size: 5216717
+      nfiles: 4
+  train:
+    cmd: uv run --locked parikshakai --snapshot-dir
+      data/m4-reproduction/normalized train --features-from
+      data/m4-reproduction/features --output data/m4-reproduction/training
+      --frozen-recipe config/m4-reproduction.toml
+    deps:
+    - path: config/abb.toml
+      hash: md5
+      md5: e3b704a9164ccff5890a0474ff86b9a7
+      size: 797
+    - path: data/m4-reproduction/features
+      hash: md5
+      md5: c40be236e3d16f86823282f5faed9467.dir
+      size: 5216717
+      nfiles: 4
+    - path: data/m4-reproduction/normalized
+      hash: md5
+      md5: 0769c7e9ea62e934d12934658796642d.dir
+      size: 9785344
+      nfiles: 2
+    - path: data/raw/iofrol.csv
+      hash: md5
+      md5: 038c30b52e983d0f78dbff197bc808d9
+      size: 2417700
+    - path: data/raw/paintcontrol.csv
+      hash: md5
+      md5: 4424dedf659f54388611aba9316b2b78
+      size: 13631061
+    - path: src/parikshakai
+      hash: md5
+      md5: 11b53f8a8f302c6364ef1adddeb18394.dir
+      size: 131546
+      nfiles: 19
+    - path: uv.lock
+      hash: md5
+      md5: 1e13342feba486ae7fcca63d395b2662
+      size: 243456
+    params:
+      config/m4-reproduction.toml:
+        datasets:
+          paintcontrol:
+            run_id: ccc87982c75269b5
+            source_sha256:
+              cdf4c0c2bca580acaf7981f2608258cdf480ca821c88aa2eca6c2333c5c6b11a
+            selected_strategy: xgboost_tuned
+            xgboost_tuned:
+              n_estimators: 100
+              max_depth: 2
+              learning_rate: 0.05
+              min_child_weight: 5
+          iofrol:
+            run_id: 7b4c7c922daf00ca
+            source_sha256:
+              4efd94e87d4d3dca26970db5d4a5d7b0db75e5eb0c0cc1cc2807e5ad93a627b4
+            selected_strategy: xgboost_tuned
+            xgboost_tuned:
+              n_estimators: 200
+              max_depth: 4
+              learning_rate: 0.05
+              min_child_weight: 10
+    outs:
+    - path: data/m4-reproduction/training
+      hash: md5
+      md5: e0dfb0e0c75db86830e87f9c4b26fd88.dir
+      size: 16259201
+      nfiles: 32
+  evaluate:
+    cmd: uv run --locked parikshakai --snapshot-dir
+      data/m4-reproduction/normalized evaluate --features-from
+      data/m4-reproduction/features --trained-from data/m4-reproduction/training
+      --output data/m4-reproduction/evaluation
+    deps:
+    - path: config/abb.toml
+      hash: md5
+      md5: e3b704a9164ccff5890a0474ff86b9a7
+      size: 797
+    - path: data/m4-reproduction/features
+      hash: md5
+      md5: c40be236e3d16f86823282f5faed9467.dir
+      size: 5216717
+      nfiles: 4
+    - path: data/m4-reproduction/normalized
+      hash: md5
+      md5: 0769c7e9ea62e934d12934658796642d.dir
+      size: 9785344
+      nfiles: 2
+    - path: data/m4-reproduction/training
+      hash: md5
+      md5: e0dfb0e0c75db86830e87f9c4b26fd88.dir
+      size: 16259201
+      nfiles: 32
+    - path: data/raw/iofrol.csv
+      hash: md5
+      md5: 038c30b52e983d0f78dbff197bc808d9
+      size: 2417700
+    - path: data/raw/paintcontrol.csv
+      hash: md5
+      md5: 4424dedf659f54388611aba9316b2b78
+      size: 13631061
+    - path: src/parikshakai
+      hash: md5
+      md5: 11b53f8a8f302c6364ef1adddeb18394.dir
+      size: 131546
+      nfiles: 19
+    - path: uv.lock
+      hash: md5
+      md5: 1e13342feba486ae7fcca63d395b2662
+      size: 243456
+    outs:
+    - path: data/m4-reproduction/evaluation
+      hash: md5
+      md5: 21cd7667dea73cd6c5246bb0d8af4f85.dir
+      size: 6917439
+      nfiles: 34
+  benchmark:
+    cmd: uv run --locked parikshakai --snapshot-dir
+      data/m4-reproduction/normalized benchmark --features-from
+      data/m4-reproduction/features --trained-from data/m4-reproduction/training
+      --m2 data/m4-reproduction/evaluation --output
+      data/m4-reproduction/scheduling
+    deps:
+    - path: config/abb.toml
+      hash: md5
+      md5: e3b704a9164ccff5890a0474ff86b9a7
+      size: 797
+    - path: data/m4-reproduction/evaluation
+      hash: md5
+      md5: 21cd7667dea73cd6c5246bb0d8af4f85.dir
+      size: 6917439
+      nfiles: 34
+    - path: data/m4-reproduction/features
+      hash: md5
+      md5: c40be236e3d16f86823282f5faed9467.dir
+      size: 5216717
+      nfiles: 4
+    - path: data/m4-reproduction/normalized
+      hash: md5
+      md5: 0769c7e9ea62e934d12934658796642d.dir
+      size: 9785344
+      nfiles: 2
+    - path: data/m4-reproduction/training
+      hash: md5
+      md5: e0dfb0e0c75db86830e87f9c4b26fd88.dir
+      size: 16259201
+      nfiles: 32
+    - path: data/raw/iofrol.csv
+      hash: md5
+      md5: 038c30b52e983d0f78dbff197bc808d9
+      size: 2417700
+    - path: data/raw/paintcontrol.csv
+      hash: md5
+      md5: 4424dedf659f54388611aba9316b2b78
+      size: 13631061
+    - path: src/parikshakai
+      hash: md5
+      md5: 11b53f8a8f302c6364ef1adddeb18394.dir
+      size: 131546
+      nfiles: 19
+    - path: uv.lock
+      hash: md5
+      md5: 1e13342feba486ae7fcca63d395b2662
+      size: 243456
+    outs:
+    - path: data/m4-reproduction/scheduling
+      hash: md5
+      md5: c2384cd2a60d6a772a7b889309f79565.dir
+      size: 1850487
+      nfiles: 30

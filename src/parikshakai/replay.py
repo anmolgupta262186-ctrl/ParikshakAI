@@ -304,7 +304,8 @@ def benchmark_dataset(holdout: Holdout, directory: Path) -> None:
     write_json(directory / "fingerprints.json", holdout.fingerprints)
 
 
-def benchmark(config: Config, datasets: list[str], m2: Path, output: Path) -> None:
+def benchmark(config: Config, datasets: list[str], m2: Path, output: Path, *,
+              trained: Path | None = None, features: Path | None = None) -> None:
     from .synthetic_scheduling import benchmark_synthetic
 
     if output.exists():
@@ -314,7 +315,8 @@ def benchmark(config: Config, datasets: list[str], m2: Path, output: Path) -> No
         result = Path(staging) / "run"
         result.mkdir()
         for dataset in datasets:
-            benchmark_dataset(load_holdout(config, dataset, m2), result / dataset)
+            holdout = load_holdout(config, dataset, m2, trained=trained, features=features)
+            benchmark_dataset(holdout, result / dataset)
         benchmark_synthetic(result / "synthetic")
         write_json(result / "protocol.json", {"datasets": datasets, **PROTOCOL})
         result.rename(output)

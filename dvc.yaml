@@ -1,0 +1,79 @@
+stages:
+  ingest:
+    cmd: uv run --locked parikshakai --snapshot-dir data/m4-reproduction/normalized ingest
+    deps:
+      - config/abb.toml
+      - data/raw/paintcontrol.csv
+      - data/raw/iofrol.csv
+      - src/parikshakai
+      - uv.lock
+    params:
+      - config/abb.toml:
+          - split
+          - datasets
+    outs:
+      - data/m4-reproduction/normalized
+  features:
+    cmd: >-
+      uv run --locked parikshakai --snapshot-dir data/m4-reproduction/normalized
+      features --output data/m4-reproduction/features
+    deps:
+      - config/abb.toml
+      - data/raw/paintcontrol.csv
+      - data/raw/iofrol.csv
+      - data/m4-reproduction/normalized
+      - src/parikshakai
+      - uv.lock
+    outs:
+      - data/m4-reproduction/features
+  train:
+    cmd: >-
+      uv run --locked parikshakai --snapshot-dir data/m4-reproduction/normalized
+      train --features-from data/m4-reproduction/features --output data/m4-reproduction/training
+      --frozen-recipe config/m4-reproduction.toml
+    deps:
+      - config/abb.toml
+      - data/raw/paintcontrol.csv
+      - data/raw/iofrol.csv
+      - data/m4-reproduction/normalized
+      - data/m4-reproduction/features
+      - src/parikshakai
+      - uv.lock
+    params:
+      - config/m4-reproduction.toml:
+          - datasets
+    outs:
+      - data/m4-reproduction/training
+  evaluate:
+    cmd: >-
+      uv run --locked parikshakai --snapshot-dir data/m4-reproduction/normalized
+      evaluate --features-from data/m4-reproduction/features
+      --trained-from data/m4-reproduction/training --output data/m4-reproduction/evaluation
+    deps:
+      - config/abb.toml
+      - data/raw/paintcontrol.csv
+      - data/raw/iofrol.csv
+      - data/m4-reproduction/normalized
+      - data/m4-reproduction/features
+      - data/m4-reproduction/training
+      - src/parikshakai
+      - uv.lock
+    outs:
+      - data/m4-reproduction/evaluation
+  benchmark:
+    cmd: >-
+      uv run --locked parikshakai --snapshot-dir data/m4-reproduction/normalized
+      benchmark --features-from data/m4-reproduction/features --trained-from data/m4-reproduction/training
+      --m2 data/m4-reproduction/evaluation --output data/m4-reproduction/scheduling
+    deps:
+      - config/abb.toml
+      - data/raw/paintcontrol.csv
+      - data/raw/iofrol.csv
+      - data/m4-reproduction/normalized
+      - data/m4-reproduction/features
+      - data/m4-reproduction/training
+      - data/m4-reproduction/evaluation
+      - src/parikshakai
+      - uv.lock
+    outs:
+      - data/m4-reproduction/scheduling

@@ -1,0 +1,13 @@
+# The selected configurations in the original M2 validation reports.
+# Refit exactly one tuned configuration per dataset.
+[datasets.paintcontrol]
+run_id = "ccc87982c75269b5"
+source_sha256 = "cdf4c0c2bca580acaf7981f2608258cdf480ca821c88aa2eca6c2333c5c6b11a"
+selected_strategy = "xgboost_tuned"
+xgboost_tuned = { n_estimators = 100, max_depth = 2, learning_rate = 0.05, min_child_weight = 5 }
+
+[datasets.iofrol]
+run_id = "7b4c7c922daf00ca"
+source_sha256 = "4efd94e87d4d3dca26970db5d4a5d7b0db75e5eb0c0cc1cc2807e5ad93a627b4"
+selected_strategy = "xgboost_tuned"
+xgboost_tuned = { n_estimators = 200, max_depth = 4, learning_rate = 0.05, min_child_weight = 10 }

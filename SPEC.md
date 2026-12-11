@@ -1,6 +1,6 @@
 # ParikshakAI specification
 
-ParikshakAI ranks tests by predicted failure probability and builds execution plans under explicit count or estimated-cost budgets. M0 and M1 deliver the data foundation. M2 delivers offline failure-probability benchmarks and frozen prediction bundles. M3 delivers an independent scheduler and retrospective ABB replay.
+ParikshakAI ranks tests by predicted failure probability and builds execution plans under explicit count or estimated-cost budgets. M0 and M1 deliver the data foundation. M2 delivers offline failure-probability benchmarks and frozen prediction bundles. M3 delivers an independent scheduler and retrospective ABB replay. M4 adds local experiment tracking, a model registry, and a reproducible offline pipeline.
 
 ## Functional requirements
 
@@ -11,7 +11,9 @@ ParikshakAI ranks tests by predicted failure probability and builds execution pl
 | M1 | Preserve identities, prevent leakage, and publish contiguous chronological partitions by whole observed cycle. | A fixture with repeated tests proves same-cycle outcomes cannot enter the model view. Source verdict, duration, and raw history are absent from that view. Each eligible cycle receives one split. Each dataset stays independent. |
 | M2 | Compare constant, historical and smoothed-history baselines, logistic regression, random forest, default XGBoost and tuned XGBoost. Generate 13 strictly pre-cycle features, frozen bundles, JSON/CSV reports and prediction exports. Track input hashes, splits and configuration locally; DVC and MLflow are deferred. | Select by validation average precision, calibrate chronologically, freeze validation thresholds and evaluate holdout separately. Report discrimination, classification, reliability, resource measurements, split and cold-start statistics per dataset. Keep all seven strategies' holdout scores for M3. |
 | M3 | Build and verify a standalone scheduler, with selection and ordering as separate operations. Replay the seven frozen M2 strategies and fixed random seeds on each ABB dataset. | Check identities, probabilities, verdict alignment and provenance against frozen M2 artifacts and pinned inputs. Record count budgets, recall, precision, detections, utilization, ranking metrics, repeated-case sensitivity and latency. Validate cost optimization on independent synthetic inputs, including exact Knapsack, a bounded fallback, mandatory conflicts and deferred candidates. |
-| M4 | Serve and operate the model with a small API, UI, and lifecycle controls. | FastAPI and SQLite expose ranking and run state. React and Tailwind show candidate and selection details. Evidently reports drift, retraining produces a candidate that can be evaluated before promotion, and a demonstrated rollback restores a previous model version. Docker supports reproducible local serving. |
+| M4 | Track experiments in local SQLite-backed MLflow, register the frozen validation-selected bundles and smoothed historical references, and reproduce ABB workloads with DVC. | Import seven measured strategy runs per ABB dataset and detect repeated imports. Optional CLI tracking records live fits and their separate holdout evaluations. Registry aliases load trusted local bundles and reproduce frozen scores within an absolute tolerance of `1e-12`. DVC tracks local raw inputs and reproduces ingestion, features, training with the frozen settings, evaluation, and scheduling in separate outputs. Verify restored cache bytes and compare reproduced predictions and metrics with M2 and M3. |
+
+M5 will expose ranking and lifecycle reads through a backend. M6 will render candidate and scheduling details in a frontend. M7 will cover drift, adaptive retraining, promotion and rollback. Each milestone requires explicit direction before implementation.
 
 ## Non-functional requirements
 
@@ -19,6 +21,7 @@ ParikshakAI ranks tests by predicted failure probability and builds execution pl
 - M1 streams CSV rows into SQLite and avoids dataframe dependencies or storing the whole file in memory. Build one dataset snapshot at a time and publish it via atomic replacement.
 - The CLI must surface missing or mismatched input files clearly. A failed snapshot build preserves the previous output for that dataset. Repeated runs with the same input and configuration must yield equivalent records and splits.
 - Use measured results and traceable inputs. Industrial cost replay and cost-weighted metrics require verified point-in-time runtime estimates. M3 uses explicitly labeled synthetic cost units for optimizer validation and publishes scheduler computation latency.
+- Bind the MLflow UI to loopback and store its artifacts on the local filesystem. Keep raw inputs, generated data, serialized bundles, tracking databases and logs outside Git. Version DVC manifests, parameter configuration and dependency hashes. Treat timing, sampled RSS and serialized model bytes as run-specific measurements.
 - Use Python, Pandas, NumPy, scikit-learn, XGBoost, MLflow, DVC, Evidently, FastAPI, SQLite, React, Tailwind CSS, Pytest, Docker, and GitHub Actions where their milestones require them. AWS is optional and deferred.
 
 ## Limits of the ABB datasets

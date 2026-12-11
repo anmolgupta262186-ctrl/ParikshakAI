@@ -140,19 +140,22 @@ def _cohort(expected: dict) -> dict:
     }
 
 
-def load_holdout(config: Config, dataset: str, root: Path) -> Holdout:
+def load_holdout(config: Config, dataset: str, root: Path, *,
+                 trained: Path | None = None, features: Path | None = None) -> Holdout:
     directory = root / dataset
+    training_dir = directory if trained is None else trained / dataset
+    feature_dir = directory if features is None else features / dataset
     source = config.datasets[dataset]
     with (config.raw_dir / source.filename).open("rb") as stream:
         verify(stream, source)
-    selection_path = directory / "selection.json"
+    selection_path = training_dir / "selection.json"
     selection_hash = digest(selection_path)
     selection = json.loads(selection_path.read_text())
-    manifest = json.loads((directory / "feature_manifest.json").read_text())
+    manifest = json.loads((feature_dir / "feature_manifest.json").read_text())
     report = json.loads((directory / "holdout_report.json").read_text())
     snapshot = config.output_dir / f"{dataset}.sqlite3"
     snapshot_hash = digest(snapshot)
-    features_hash = digest(directory / "features.csv")
+    features_hash = digest(feature_dir / "features.csv")
 
     if (
         selection["manifest"] != manifest
@@ -207,7 +210,7 @@ def load_holdout(config: Config, dataset: str, root: Path) -> Holdout:
     predictions = _read_predictions(combined, dataset, STRATEGIES, expected, prevalence)
     models = {}
     for strategy in STRATEGIES:
-        model_dir = directory / strategy
+        model_dir = training_dir / strategy
         entry = selection["models"][strategy]
         bundle_hash = digest(model_dir / "bundle.joblib")
         if bundle_hash != entry["bundle_sha256"]:
@@ -223,7 +226,7 @@ def load_holdout(config: Config, dataset: str, root: Path) -> Holdout:
         }
         if any(metadata[key] != value for key, value in expected_metadata.items()):
             raise ValueError(f"{dataset}/{strategy}: model metadata mismatch")
-        sidecar = model_dir / "holdout_predictions.csv"
+        sidecar = directory / strategy / "holdout_predictions.csv"
         if _read_predictions(sidecar, dataset, (strategy,), expected, prevalence)[strategy] != predictions[strategy]:
             raise ValueError(f"{dataset}/{strategy}: combined and per-strategy predictions disagree")
         models[strategy] = {

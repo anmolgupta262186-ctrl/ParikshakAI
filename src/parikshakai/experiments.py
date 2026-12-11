@@ -85,17 +85,23 @@ def calibrate(bundle, calibration, selection):
     return info
 
 
-def train(rows, manifest, output: Path, max_trials=5):
+def train(rows, manifest, output: Path, max_trials=5, *, frozen_recipe=None):
     if not 1 <= max_trials <= 5:
         raise ValueError("XGBoost trials must be between one and five")
     if (output / "selection.json").exists():
         raise ValueError("decisions already frozen; use a new --output directory for a new experiment")
+    if frozen_recipe is not None and (
+        frozen_recipe["source_sha256"] != manifest["source"]["sha256"]
+        or frozen_recipe["xgboost_tuned"] not in TRIALS
+        or frozen_recipe["selected_strategy"] not in STRATEGIES
+    ):
+        raise ValueError("frozen training recipe does not match the source or M2 configuration")
     train_rows, calibration, selection = validation_parts(rows)
     x, y = matrix(train_rows), labels(train_rows)
     xs, ys = matrix(selection), labels(selection)
     config = {
         "model_version": MODEL_VERSION, "seed": 42, "maximum_threads": 4,
-        "xgboost_trials": list(TRIALS[:max_trials]),
+        "xgboost_trials": list(TRIALS[:max_trials]) if frozen_recipe is None else [],
         "selection_metric": "validation_selection.average_precision",
         "selection_tie_break": "strategy order", "threshold_objective": "validation selection F1; highest threshold on tie",
         "calibration_protocol": "base fit on train; sigmoid fit on first half validation cycles; calibration choice, tuning, model and threshold selection on remaining validation cycles",
@@ -105,6 +111,9 @@ def train(rows, manifest, output: Path, max_trials=5):
                      ("numpy", "scikit-learn", "xgboost-cpu", "threadpoolctl", "joblib")},
         "python": platform.python_version(), "thread_environment": {k: os.environ[k] for k in ml_runtime.THREAD_ENV},
     }
+    if frozen_recipe is not None:
+        config["reproduces_frozen_run"] = frozen_recipe["run_id"]
+        config["fixed_xgboost_params"] = frozen_recipe["xgboost_tuned"]
     run_id = hashlib.sha256(json.dumps({"manifest": manifest, "config": config}, sort_keys=True).encode()).hexdigest()[:16]
     output.mkdir(parents=True, exist_ok=True)
     report = {"run_id": run_id, "dataset": manifest["dataset"], "manifest": manifest, "config": config,
@@ -112,7 +121,10 @@ def train(rows, manifest, output: Path, max_trials=5):
               "models": {}, "tuning_trials": [], "holdout_used_for_selection": False}
     for strategy in STRATEGIES:
         print(f'{manifest["dataset"]}: training {strategy}', flush=True)
-        if strategy == "xgboost_tuned":
+        if strategy == "xgboost_tuned" and frozen_recipe is not None:
+            params = frozen_recipe["xgboost_tuned"]
+            (bundle, pools), timing = measured(lambda: fit_bundle(strategy, x, y, params))
+        elif strategy == "xgboost_tuned":
             candidates = []
             for index, params in enumerate(TRIALS[:max_trials]):
                 (candidate, pools), timing = measured(lambda: fit_bundle(strategy, x, y, params))
@@ -151,6 +163,8 @@ def train(rows, manifest, output: Path, max_trials=5):
         write_json(model_dir / "metadata.json", bundle.metadata)
         report["models"][strategy] = entry
     report["selected_strategy"] = max(STRATEGIES, key=lambda s: report["models"][s]["validation_selection"]["average_precision"])
+    if frozen_recipe is not None and report["selected_strategy"] != frozen_recipe["selected_strategy"]:
+        raise ValueError("validation did not reproduce the frozen selected strategy")
     report["loaded_thread_pools"] = threadpool_info()
     write_json(output / "selection.json", report)
     write_csv(output / "validation_metrics.csv", [
@@ -160,27 +174,31 @@ def train(rows, manifest, output: Path, max_trials=5):
     return report
 
 
-def evaluate(rows, manifest, output: Path):
-    frozen = json.loads((output / "selection.json").read_text())
+def evaluate(rows, manifest, output: Path, *, trained: Path | None = None):
+    trained = output if trained is None else trained
+    selection = trained / "selection.json"
+    frozen = json.loads(selection.read_text())
     if frozen["manifest"] != manifest:
         raise ValueError("evaluation dataset or feature fingerprint differs from frozen training manifest")
     holdout = [r for r in rows if r["split"] == "holdout"]
     x, y = matrix(holdout), labels(holdout)
     report = {"run_id": frozen["run_id"], "dataset": frozen["dataset"],
               "selected_strategy": frozen["selected_strategy"], "holdout": cohort(holdout),
-              "selection_sha256": digest(output / "selection.json"), "models": {}}
+              "selection_sha256": digest(selection), "models": {}}
     all_predictions = []
     for strategy, entry in frozen["models"].items():
-        model_dir = output / strategy
-        if digest(model_dir / "bundle.joblib") != entry["bundle_sha256"]:
+        bundle_path = trained / strategy / "bundle.joblib"
+        if digest(bundle_path) != entry["bundle_sha256"]:
             raise ValueError("model bundle changed after selection was frozen")
-        bundle = joblib.load(model_dir / "bundle.joblib")
+        bundle = joblib.load(bundle_path)
         p, latency = timed_prediction(bundle, x)
         cold = x[:, FEATURES.index("cold_start")] == 1
         result = {"metrics": evaluate_metrics(y, p, bundle.threshold), "inference": latency,
                   "cold_start": evaluate_metrics(y[cold], p[cold], bundle.threshold),
                   "established": evaluate_metrics(y[~cold], p[~cold], bundle.threshold)}
         report["models"][strategy] = result
+        model_dir = output / strategy
+        model_dir.mkdir(parents=True, exist_ok=True)
         write_json(model_dir / "holdout_metrics.json", result)
         predictions = [{"dataset": manifest["dataset"], "strategy": strategy,
                         **{k: row[k] for k in KEYS}, "actual_verdict": row["failed"],

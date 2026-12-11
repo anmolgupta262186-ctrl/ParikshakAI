@@ -358,3 +358,93 @@ uv run --locked parikshakai schedule --candidates data/m3-reproduction/synthetic
 ```
 
 M3 is ready to hand off the scheduler, its input/output contract and frozen retrospective baselines to M4. Prospective claims require timestamped eligible-candidate manifests, repeat/retry metadata, verified pre-execution cost telemetry and evaluation under selective feedback. Serving, UI, drift and lifecycle tooling, packaging and GitHub Actions are outside this milestone. No model was retrained or tuned, no Google data was downloaded, and no commit or push was made.
+
+## 2026-12-11 · M4 complete
+
+M4 adds local experiment tracking, a model registry, and DVC reproduction. The locked Python 3.12.16 environment added MLflow **3.18.1** and DVC **3.67.1**. The comparison used the prior model stack with NumPy 2.5.5, scikit-learn 1.7.2, XGBoost CPU 3.4.1, joblib 1.6.0 and threadpoolctl 3.8.0. The localhost stack includes pandas 3.1.2 and SQLAlchemy 2.1.10. PyPI DNS resolution failed in this session, so installation used a temporary loopback tunnel for TLS-verified PyPI HTTPS downloads. The resolved package URLs in `uv.lock` use standard PyPI hosts.
+
+### MLflow measurements
+
+| Dataset experiment | ID | Historical strategy runs | Model name | Validation selection | Historical reference |
+| --- | ---: | ---: | --- | --- | --- |
+| ABB Paint Control | 1 | 7 | `parikshakai-paintcontrol` | v1 tuned XGBoost, `validation-selected` | v2 smoothed history, `historical-reference` |
+| ABB IOF/ROL | 2 | 7 | `parikshakai-iofrol` | v1 tuned XGBoost, `validation-selected` | v2 smoothed history, `historical-reference` |
+
+All 14 runs are labeled `historical-import` and link to their original M2 run ID. MLflow's built-in Default experiment is empty. Each run contains 39–57 parameters and 239–240 numeric metrics. Parameters cover the available estimator settings, seed, thread cap, ordered feature schema, dataset and feature fingerprints, chronological cohorts, calibration configuration and model size. Metrics cover validation selection, descriptive training, holdout and cold-start/established cohorts, measured fit and inference resources, and execution and case-cycle scheduling replay. Artifacts include the serialized bundle, original selection and evaluation reports, holdout prediction CSVs, SHA-256 manifest, source and feature lineage, and M3 benchmark summary, timing and fingerprint files. Run creation times reflect the imports. Fit and inference timings come from the preserved M2 reports.
+
+The first import and registration took **6.41 s** wall time and **369,920 KiB** peak RSS. The same command through the localhost API took **4.88 s** and returned the same run IDs and aliases. The UI root and registry search endpoint both responded HTTP 200. End-to-end registry verification through the server took **3.81 s**.
+
+| Dataset | Frozen holdout records per alias | Alias predictions verified | Maximum absolute difference | Absolute tolerance |
+| --- | ---: | ---: | ---: | ---: |
+| Paint Control | 3,782 | 7,564 | 0 | `1e-12` |
+| IOF/ROL | 3,639 | 7,278 | 0 | `1e-12` |
+
+The seven live runs created in a separate temporary SQLite store used an independent fixture of 160 records across 20 cycles, one XGBoost trial, and a 32-record holdout. The fixture workflow took **2.05 s** in the full test suite, including ingestion, training, evaluation, recording and fixture replay. Evaluation attached to the same seven run IDs. The primary ABB store contains only the 14 historical imports.
+
+### DVC stages and results
+
+| Stage | Principal inputs | Output under `data/m4-reproduction/` |
+| --- | --- | --- |
+| `ingest` | Pinned raw CSVs and split policy | `normalized/` |
+| `features` | Verified sources and normalized snapshots | `features/` |
+| `train` | Snapshots, feature manifests, and recorded M2 XGBoost recipe | `training/` |
+| `evaluate` | Frozen selections and bundles, source snapshots, and features | `evaluation/` |
+| `benchmark` | Verified sources, features, frozen bundles and holdout exports | `scheduling/` |
+
+All five stages completed in **23.34 s** wall time with **333,792 KiB** peak RSS. DVC produced a lock with the raw pointers, dependency hashes, captured parameters and output digests. Both snapshots and both feature exports and manifests were byte-identical to their M2 inputs. Training used one fixed tuned XGBoost configuration per dataset and zero search trials. The later-validation choices and both selected bundles' thresholds reproduced. The reported estimator training times summed to 1.927 s for Paint Control and 1.117 s for IOF/ROL. Effective fit pools stayed at or below four threads and BLAS stayed at one.
+
+| Dataset | Reproduction run | Holdout scores | Changed probabilities | Maximum absolute difference | Non-timing cycle rows matched |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Paint Control | `3605e751b0fbb0bf` | 26,474 | 1,812 | `4.440892098500626e-16` | 9,010 |
+| IOF/ROL | `2da1028bd34aa571` | 25,473 | 931 | `3.3306690738754696e-16` | 8,160 |
+
+Only random forest reproduced with last-bit differences. All 51,947 execution-level identities, verdicts, cold-start flags and threshold decisions matched. Validation and holdout metrics, calibration values, and cohort metrics matched at an absolute tolerance of `1e-12`. The 20 deterministic dataset scheduling reports, both deterministic synthetic cost artifacts and the benchmark protocol matched byte-for-byte. The 17,170 combined cycle rows matched after excluding measured latency columns. Training, inference and scheduler timings, RSS, artifact digests and serialized bytes were recorded per execution.
+
+Temporarily moving the reproduced Paint Control feature CSV made DVC flag the feature output and the dependencies of train, evaluate and benchmark. `dvc checkout features` restored the file with an identical SHA-256. `dvc status` returned up to date, and the next `dvc repro` skipped all five stages. Both cached raw CSVs also matched their pinned SHA-256 values. Checksums across 111 files confirmed that the original raw, normalized, M2 and M3 artifacts were preserved.
+
+DVC initialized its working metadata. Its automatic Git staging step encountered the read-only workspace Git metadata. The resulting repository was verified in Git mode with auto-staging disabled. The Git index remained clean. DVC records raw MD5 cache pointers in `data/raw/*.csv.dvc`. The application independently verifies SHA-256, byte sizes and pinned revision from `config/abb.toml`. The feature manifest and evaluation and scheduling fingerprints link downstream bytes to those inputs. The reviewed materials identify ABB Robotics Norway as the data provider and contain an MIT notice in upstream project materials. Separate terms for ABB dataset redistribution have not been established. The raw data, models, databases and caches remain local under Git ignore rules, and DVC has no remote. [Pinned dataset documentation](https://github.com/yourkevin/atcs-data/blob/85bae8b6dd58ef7d49c4c15690ba628a5187d4f7/README.md) · [RETECS license](https://github.com/mregorova/RETECS/blob/main/LICENSE)
+
+### Exact commands
+
+Run from the repository root. The existing `data/m2/`, `data/m3/` and normalized snapshots are the sources for the historical import. The first terminal initializes, imports, and starts the server. Open [the local MLflow UI](http://127.0.0.1:5000/) while that command is running.
+
+```bash
+export UV_CACHE_DIR=.uv-cache MLFLOW_DISABLE_TELEMETRY=1
+uv sync --locked
+uv run --locked parikshakai tracking init
+uv run --locked parikshakai tracking import
+store_uri="sqlite:///$PWD/data/mlflow/tracking.db"
+uv run --locked mlflow server --host 127.0.0.1 --port 5000 --workers 1 \
+  --backend-store-uri "$store_uri" --registry-store-uri "$store_uri" \
+  --default-artifact-root "file://$PWD/data/mlflow/artifacts" --no-serve-artifacts \
+  > data/mlflow/server.log 2>&1
+```
+
+Run the alias verification in another terminal.
+
+```bash
+export UV_CACHE_DIR=.uv-cache MLFLOW_DISABLE_TELEMETRY=1
+uv run --locked parikshakai tracking --tracking-uri http://127.0.0.1:5000 verify
+```
+
+DVC reproduction accepts the already pinned raw files. The fetch command verifies local files and retrieves only missing pinned ABB files. DVC can also restore the raw files from an existing local cache with `dvc checkout data/raw/paintcontrol.csv.dvc data/raw/iofrol.csv.dvc`.
+
+```bash
+export UV_CACHE_DIR=.uv-cache DVC_NO_ANALYTICS=1
+uv sync --locked
+uv run --locked parikshakai fetch paintcontrol iofrol
+uv run --locked dvc add --no-relink data/raw/paintcontrol.csv data/raw/iofrol.csv
+uv run --locked dvc dag
+uv run --locked dvc repro
+uv run --locked dvc status
+uv run --locked pytest
+```
+
+To recompute all five stages in the same reproduction paths, run `uv run --locked dvc repro --force --no-run-cache` with the same environment. To restore generated outputs from local cache, use `uv run --locked dvc checkout`. The measurement logs and comparison report for this workspace are in `data/m4-verification/`.
+
+### Verification, changes and handoff
+
+- `uv sync --locked` succeeded. The full suite passed **106 tests in 13.11 s**, including the original 98. The two dependency warnings concerned SQLAlchemy's deprecated relationship loader and MLflow's recommendation for a pyfunc input example. The adapter's explicit signature and full holdout were exercised in tests.
+- Created `src/parikshakai/tracking.py`, `src/parikshakai/registry.py`, `tests/test_tracking.py`, `config/m4-reproduction.toml`, `dvc.yaml`, `dvc.lock`, `.dvc/config`, `.dvc/.gitignore`, `.dvcignore` and both `data/raw/*.csv.dvc` pointers.
+- Updated `src/parikshakai/cli.py`, `experiments.py`, `features.py`, `m3_inputs.py`, `replay.py`, `pyproject.toml`, `uv.lock`, `.gitignore`, `SPEC.md`, `ARCHITECTURE.md`, `PLANS.md` and this progress log.
+- M5 can consume experiment, metric, model version, alias, prediction and lineage reads through `TrackingStore`. The aliases describe frozen offline roles. The existing ABB limitations on candidate coverage, verified runtime and selective feedback still apply. The local SQLite store and local file artifacts assume same-host clients. The pyfunc adapter requires the locked project environment and trusted local bundles. No commit, push or upload was performed.

@@ -147,3 +147,11 @@ def export_features(path: Path, output: Path, expected_source=None) -> tuple[lis
     manifest["features_sha256"] = digest(output / "features.csv")
     write_json(output / "feature_manifest.json", manifest)
     return rows, manifest
+
+
+def read_feature_export(path: Path, directory: Path, expected_source=None) -> tuple[list[dict], dict]:
+    rows, manifest = load_snapshot(path, expected_source)
+    manifest["features_sha256"] = digest(directory / "features.csv")
+    if manifest != json.loads((directory / "feature_manifest.json").read_text()):
+        raise ValueError("feature export does not match the snapshot or recorded fingerprint")
+    return rows, manifest

@@ -1,0 +1,3 @@
+# Ignore interpreter caches when hashing source dependencies.
+**/__pycache__
+**/*.py[cod]

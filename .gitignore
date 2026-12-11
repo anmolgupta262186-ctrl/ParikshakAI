@@ -7,8 +7,12 @@ __pycache__/
 build/
 dist/
 .env
-data/
+data/*
+!data/raw/
+data/raw/*
+!data/raw/*.csv.dvc
 mlruns/
+.mlflow/
 node_modules/
 .agents/
 .aws/

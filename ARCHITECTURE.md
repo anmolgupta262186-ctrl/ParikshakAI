@@ -16,11 +16,13 @@ flowchart LR
     Adapter --> Scheduler[Label-free scheduling]
     Adapter --> Replay[Replay evaluation]
     Scheduler --> Replay
+    M2 --> Tracking[MLflow historical import and registry]
+    Replay --> Tracking
 ```
 
 | Module | Responsibility |
 | --- | --- |
-| `cli.py` | User entry point for data preparation, M2 prediction workflows and M3 `schedule` and `benchmark`. |
+| `cli.py` | User entry point for data preparation, training, scheduling, replay, and local experiment tracking. |
 | `sources.py` | TOML configuration, cycle split policy, and input verification or download. Relative paths resolve against the config file. |
 | `abb_csv.py` | ABB dialect, field normalization, and validation. |
 | `ingest.py` | Per-dataset SQLite snapshot build, quarantine, partition assignment, and report publication. |
@@ -32,6 +34,8 @@ flowchart LR
 | `scheduling/` | Framework-independent candidate validation, budgeted selection, ordering and CSV/JSON interchange. |
 | `m3_inputs.py`, `replay.py` | Verify frozen M2 inputs and evaluate observed execution and case-cycle replay with separate outcome mappings. |
 | `synthetic_scheduling.py` | Independent synthetic cost fixture and scheduler scalability timings. |
+| `tracking.py` | Local MLflow configuration, verified imports, live metric and artifact recording, and backend-independent queries. |
+| `registry.py` | Model version metadata, alias lookup, and verified pyfunc loading for frozen probability bundles. |
 
 The inputs are ASCII-compatible UTF-8 and semicolon-delimited, with a header and one execution per physical line. UTF-8 BOM on the header is accepted. The parser validates the observed columns `Id;Name;Duration;LastRun;LastResults;Verdict;Cycle` and accepts column reordering. Blank, `NA`, `N/A`, and `null` values are counted per field on width-valid rows. Missing timestamps and histories become SQL NULL, distinct from a valid empty result history. Binary verdicts accept 0, 1, and case-insensitive boolean spellings. History uses JSON arrays of binary integers or JSON booleans and preserves their source order.
 
@@ -129,3 +133,34 @@ The benchmark floors each percentage of each cycle's observed count and computes
 The case-cycle replay uses the smallest execution ID and its score to represent each recurring case within a cycle, and the evaluation marks a case-cycle as failing when any observed execution failed. It had 3,539 Paint Control and 2,873 IOF/ROL case-cycle candidates. The strict earlier-cycle runtime audit found constant per-case export values across both datasets. The units and point-in-time provenance remain unresolved, so the benchmark produces industrial count results and synthetic cost results.
 
 `parikshakai schedule` accepts CSV with `execution_id,test_case_id,probability` and optional `estimated_cost`. Use `--count-budget` or `--cost-budget`, repeat `--mandatory` for required IDs, and set `--selection` and `--order` independently. It writes JSON to stdout or `--output`. `parikshakai benchmark paintcontrol iofrol --m2 data/m2 --output data/m3` validates and replays the frozen exports, then publishes both datasets and a separate synthetic directory together. Use a fresh output directory for another run. The report inventory, measured results and reproduction commands are in [PROGRESS.md](PROGRESS.md).
+
+## M4 experiment tracking and registry
+
+The default store is `data/mlflow/tracking.db` with local artifacts under `data/mlflow/artifacts/`. `--tracking-uri` and `MLFLOW_TRACKING_URI` accept a SQLite file or a loopback MLflow server. Tracking and registry share a SQLite backend. The documented server exposes the MLflow UI on `127.0.0.1` and advertises local file artifact URIs. A client using HTTP reads those artifacts on the same machine.
+
+`tracking import` verifies the two pinned input files, snapshots, feature manifests, frozen bundles, and matching replay provenance. It creates one run for each of the seven strategies in each ABB experiment. Runs carry the `historical-import` origin and original M2 run ID. Import timestamps describe the import. The recorded training and inference measurements come from the frozen reports. A stable key identifies each historical dataset, M2 run and strategy. Matching artifact digests reuse its run, and a different digest raises a conflict. Run artifacts include the ordered feature contract, split boundaries, source and artifact digests, original bundles, evaluation reports, and scheduling summaries. Scalar metrics distinguish later validation selection, descriptive training scores, full and cohort holdout, and scheduling replay.
+
+`train --track` logs completed fits to the dataset experiment with the `live-training` origin. `evaluate --track` attaches holdout metrics and reports to those runs using the frozen training report hash. Passing `--tracking-uri` enables tracking for that command. The model selection criterion and fit sequence remain those defined in M2. Live training records do not alter registry aliases.
+
+The registry uses one model name per dataset. The `validation-selected` alias points to tuned XGBoost and `historical-reference` points to smoothed history. Versions include the source fingerprint, bundle hash, role, model threshold, original run and feature schema. The MLflow `pyfunc` signature accepts the 13 named double features and delegates probability calculation to the existing bundle. `TrackingStore.load_selected_model` verifies the local artifact relationship and saved hashes before deserializing a trusted bundle. Use the locked ParikshakAI environment to load the adapter. Probabilities are checked against the full frozen holdout for each alias at an absolute tolerance of `1e-12`.
+
+The `TrackingStore` interface provides `list_experiments()`, `experiment_metrics(run_id)`, `list_model_versions(dataset)`, `resolve_alias(dataset, alias)`, `load_selected_model(dataset, alias)` and `dataset_lineage(run_id)`. These interfaces are usable directly from Python in M5.
+
+## M4 DVC lineage and reproduction
+
+```mermaid
+flowchart LR
+    Raw[Pinned ABB CSVs] --> Ingest[Ingest]
+    Ingest --> Features[Generate features]
+    Features --> Train[Refit with frozen settings]
+    Recipe[Recorded M2 parameters] --> Train
+    Train --> Evaluate[Evaluate holdout]
+    Evaluate --> Benchmark[Replay scheduling]
+    Features --> Evaluate
+    Features --> Benchmark
+    Train --> Benchmark
+```
+
+Raw CSV pointers live in `data/raw/`. `config/abb.toml` supplies the upstream revision, SHA-256 pins, sizes, and split policy. `dvc.lock` records DVC hashes for the inputs, source, parameters, dependency lock and artifacts for each stage. Ingestion verifies the SHA-256 pins. The feature manifest adds snapshot and feature digests. Frozen training and evaluation reports bind each model and holdout to that manifest, and the scheduling fingerprints identify the predictions consumed. There is no configured DVC remote.
+
+Each stage owns a separate output directory under `data/m4-reproduction/`. DVC runs the existing CLI with separate snapshot, feature, trained-bundle and evaluation paths. The training stage fits each of the seven strategies with seed 42, using only the winning configuration recorded per dataset for tuned XGBoost. It verifies that validation reproduces the frozen strategy. Timing and measurement metadata are specific to the run. Commands, tolerances and verification results are in [PROGRESS.md](PROGRESS.md).
