@@ -3,7 +3,13 @@ name = "parikshakai"
 version = "0.1.0"
 description = "Adaptive test prioritization and optimization"
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = [
+    "joblib>=1.4,<2",
+    "numpy>=2,<3",
+    "scikit-learn>=1.6,<1.8",
+    "threadpoolctl>=3,<4",
+    "xgboost-cpu>=3,<4",
+]
 
 [project.scripts]
 parikshakai = "parikshakai.cli:main"
