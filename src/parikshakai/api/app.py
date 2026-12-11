@@ -15,6 +15,7 @@ from .artifacts import ARTIFACT_ERRORS, Artifacts, unavailable
 from .config import Settings
 from .errors import ApiError, error_response
 from .guard import RequestGuard
+from .monitoring import make_router as make_monitoring_router
 from .persistence import ScheduleStore
 from .registry import MlflowException, Registry, metadata_unavailable
 from .routes import make_router
@@ -25,8 +26,10 @@ logger = logging.getLogger(__name__)
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
     app = FastAPI(title="ParikshakAI", version="1.0.0")
-    app.include_router(make_router(settings, Artifacts(settings), Registry(settings.tracking_uri),
-                                   ScheduleStore(settings.database)))
+    artifacts = Artifacts(settings)
+    registry = Registry(settings.tracking_uri)
+    app.include_router(make_router(settings, artifacts, registry, ScheduleStore(settings.database)))
+    app.include_router(make_monitoring_router(artifacts, registry, settings.database))
     app.add_middleware(RequestGuard, origins=settings.origins)
     app.add_middleware(CORSMiddleware, allow_origins=list(settings.origins),
                        allow_methods=["GET", "POST", "DELETE"], allow_headers=["Content-Type"],

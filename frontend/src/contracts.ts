@@ -14,6 +14,7 @@ export interface Dataset {
   cycles: MaybeNumber
 }
 export interface Config {
+  modes: ('historical' | 'custom')[]
   strategies: string[]
   count_ordering_methods: Ordering[]
   cost_ordering_methods: Ordering[]
@@ -21,7 +22,7 @@ export interface Config {
   max_candidates: number
   mlflow_ui: string
 }
-export interface Readiness { status: 'ready' | 'degraded'; datasets: Record<string, string> }
+export interface Readiness { status: 'ready' | 'degraded'; datasets: Record<string, string>; mode?: 'demo' }
 export interface Cycle { cycle: number; candidate_count: number }
 export interface CyclePage extends Page<Cycle> { strategies: string[] }
 export interface Candidate {

@@ -4,12 +4,14 @@ import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { useApi } from './api'
 import type { Readiness } from './contracts'
 import Overview from './pages/Overview'
-import { Notice, PageHeading } from './ui'
+import { PageHeading } from './ui'
 
 const Scheduler = lazy(() => import('./pages/Scheduler'))
 const Benchmarks = lazy(() => import('./pages/Benchmarks'))
 const Registry = lazy(() => import('./pages/Registry'))
 const Lineage = lazy(() => import('./pages/Lineage'))
+const Monitoring = lazy(() => import('./pages/Monitoring'))
+const Demo = lazy(() => import('./pages/Demo'))
 
 const navigation = [
   { name: 'Overview', to: '/', icon: LayoutDashboard },
@@ -28,6 +30,7 @@ export function App() {
   const primarySidebar = useRef<HTMLElement>(null)
   const readiness = useApi<Readiness>('/health/ready', true)
   const status = readiness.data?.status
+  const demo = readiness.data?.mode === 'demo'
   const statusLabel = readiness.error ? 'API offline' : status === 'ready' ? 'System ready'
     : status === 'degraded' ? 'Artifacts unavailable' : 'Checking API'
   const current = navigation.find((item) => item.to === location.pathname)
@@ -88,17 +91,15 @@ export function App() {
         </button>
       </header>
       <main id="main-content" tabIndex={-1} className="content" key={location.pathname}>
+        {demo && <p className="status-chip">Offline demo · Generated fixture</p>}
         <Suspense fallback={<div className="loading" role="status">Loading page…</div>}>
           <Routes>
-            <Route path="/" element={<Overview readiness={readiness} />} />
-            <Route path="/scheduler" element={<Scheduler />} />
-            <Route path="/benchmarks" element={<Benchmarks />} />
-            <Route path="/registry" element={<Registry />} />
-            <Route path="/lineage" element={<Lineage />} />
-            <Route path="/monitoring" element={<>
-              <PageHeading title="Monitoring" description="Drift and model lifecycle monitoring" />
-              <Notice>Monitoring is reserved for M7 and has not been implemented.</Notice>
-            </>} />
+            <Route path="/" element={demo ? <Demo view="overview" /> : <Overview readiness={readiness} />} />
+            <Route path="/scheduler" element={demo ? <Demo view="scheduler" /> : <Scheduler />} />
+            <Route path="/benchmarks" element={demo ? <Demo view="benchmarks" /> : <Benchmarks />} />
+            <Route path="/registry" element={demo ? <Demo view="registry" /> : <Registry />} />
+            <Route path="/lineage" element={demo ? <Demo view="lineage" /> : <Lineage />} />
+            <Route path="/monitoring" element={demo ? <Demo view="monitoring" /> : <Monitoring />} />
             <Route path="*" element={<>
               <PageHeading title="Page not found" description="Go back to the workspace overview." />
               <Link className="button secondary" to="/">Overview <ArrowUpRight size={15} /></Link>

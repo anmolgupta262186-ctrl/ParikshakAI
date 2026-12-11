@@ -1,0 +1,35 @@
+import { expect, test } from '@playwright/test'
+
+test('offline navigation labels generated evidence and shows both measured runs', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByText('Offline demo · Generated fixture')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Offline demonstration' })).toBeVisible()
+  await page.getByRole('link', { name: 'Explore measured results' }).click()
+  const measured = page.getByRole('table', { name: 'Measured fixture runs' })
+  await expect(measured.getByRole('row', { name: /History informed/ })).toContainText('5 / 5')
+  const outcomes = page.getByRole('table', { name: 'Fixture candidate outcomes' })
+  const controlled = outcomes.getByRole('row', { name: /test_z_controlled_failure/ })
+  await expect(controlled).toContainText('Selected')
+  await expect(controlled).toContainText('Failed')
+  await page.getByLabel('Execution run').selectOption('cold')
+  await expect(controlled).toContainText('Deferred')
+
+  const nav = page.getByRole('navigation', { name: 'Primary navigation' })
+  await nav.getByRole('link', { name: 'Model Registry' }).click()
+  await expect(page.getByRole('table', { name: 'Fixture model versions' }).getByText('fixture-active')).toHaveCount(2)
+  await nav.getByRole('link', { name: 'Monitoring' }).click()
+  await expect(page.getByRole('table', { name: 'Fixture lifecycle history' })).toContainText('Activated history baseline')
+  await nav.getByRole('link', { name: 'Data Lineage' }).click()
+  await expect(page.getByText(/Fixture SHA-256 [a-f0-9]{64}/)).toBeVisible()
+})
+
+test('offline scheduler submits generated candidates to FastAPI and exposes deferred tests', async ({ page }) => {
+  await page.goto('/scheduler')
+  await page.getByRole('button', { name: 'Load generated pytest candidates' }).click()
+  await page.getByRole('button', { name: 'Generate schedule' }).click()
+  const selected = page.getByRole('table', { name: 'Selected execution order' })
+  await expect(selected.locator('tbody tr')).toHaveCount(2)
+  await expect(selected).toContainText('test_z_controlled_failure')
+  await page.getByRole('button', { name: 'Deferred', exact: true }).click()
+  await expect(page.getByRole('table', { name: 'Deferred executions' }).locator('tbody tr')).toHaveCount(3)
+})

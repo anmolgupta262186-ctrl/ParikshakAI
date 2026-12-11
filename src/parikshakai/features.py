@@ -70,22 +70,35 @@ class History:
             self.failure_cycle = row["cycle_id"]
 
 
-def build_features(executions: list[dict]) -> list[dict]:
-    """Eligible rows only. Within earlier cycles, execution ID breaks ties.
+class CycleHistory:
+    """Shared feature state for batch extraction and pre-execution scoring."""
 
-    Emit the entire target cycle before applying any of its outcomes.
-    """
-    state: dict[str, History] = {}
+    def __init__(self):
+        self.state: dict[str, History] = {}
+
+    def project(self, candidates):
+        return [{**{key: row[key] for key in KEYS},
+                 **self.state.get(row["test_case_id"], History()).features(row["cycle_id"])}
+                for row in candidates]
+
+    def complete(self, executions):
+        for row in executions:
+            case = row["test_case_id"]
+            if case not in self.state:
+                self.state[case] = History()
+            self.state[case].update(row)
+
+
+def build_features(executions: list[dict]) -> list[dict]:
+    """Eligible rows only. Within earlier cycles, execution ID breaks ties."""
+    history = CycleHistory()
     result = []
-    for cycle, grouped in groupby(sorted(executions, key=lambda r: (r["cycle_id"], r["execution_id"])),
-                                  key=lambda r: r["cycle_id"]):
+    for _, grouped in groupby(sorted(executions, key=lambda r: (r["cycle_id"], r["execution_id"])),
+                              key=lambda r: r["cycle_id"]):
         batch = list(grouped)
-        for row in batch:
-            history = state.setdefault(row["test_case_id"], History())
-            result.append({**{k: row[k] for k in (*KEYS, "split", "failed")},
-                           **history.features(cycle)})
-        for row in batch:
-            state[row["test_case_id"]].update(row)
+        result.extend({**{key: row[key] for key in (*KEYS, "split", "failed")}, **features}
+                      for features, row in zip(history.project(batch), batch, strict=True))
+        history.complete(batch)
     return result
 
 

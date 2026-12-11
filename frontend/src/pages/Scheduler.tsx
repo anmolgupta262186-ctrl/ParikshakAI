@@ -177,8 +177,8 @@ function CandidatePreview({ dataset, cycle, strategy }: { dataset: string; cycle
   </details>
 }
 
-function Builder({ config, onSaved }: { config: Config; onSaved: () => void }) {
-  const [mode, setMode] = useState<Mode>('historical')
+function Builder({ config, onSaved, fixtureRows }: { config: Config; onSaved: () => void; fixtureRows?: string }) {
+  const [mode, setMode] = useState<Mode>(config.modes[0])
   const [dataset, setDataset] = useState('')
   const [cycle, setCycle] = useState(0)
   const [strategy, setStrategy] = useState(config.strategies.includes('smoothed') ? 'smoothed' : config.strategies[0])
@@ -256,11 +256,13 @@ function Builder({ config, onSaved }: { config: Config; onSaved: () => void }) {
   return <>
     <Panel title="Schedule configuration" description="Choose the candidate cohort, budget, and scheduling methods.">
       <div className="segmented" role="group" aria-label="Scheduling mode">
-        <button type="button" aria-pressed={mode === 'historical'} disabled={busy}
-          onClick={() => changeMode('historical')}>Historical replay</button>
+        {config.modes.includes('historical') && <button type="button" aria-pressed={mode === 'historical'} disabled={busy}
+          onClick={() => changeMode('historical')}>Historical replay</button>}
         <button type="button" aria-pressed={mode === 'custom'} disabled={busy}
           onClick={() => changeMode('custom')}>Custom candidates</button>
       </div>
+      {fixtureRows && <button type="button" className="button secondary" disabled={busy}
+        onClick={() => { changeCandidates(fixtureRows); setBudget('2') }}>Load generated pytest candidates</button>}
       <form onSubmit={(event) => void submit(event)}>
         <fieldset disabled={busy} className="stack">
           {mode === 'historical' ? <DataState query={datasets} loading="Loading datasets…">{(items) => items.length
@@ -359,13 +361,15 @@ function History() {
   </>
 }
 
-export default function Scheduler() {
+export default function Scheduler({ fixtureRows }: { fixtureRows?: string } = {}) {
   const config = useApi<Config>('/config')
   const [revision, setRevision] = useState(0)
   return <>
-    <PageHeading title="Test Scheduler" description="Replay a frozen holdout cycle or schedule your own candidate estimates." />
+    <PageHeading title="Test Scheduler" description={fixtureRows
+      ? 'Schedule generated pytest candidates or enter your own estimates. Fixture costs are milliseconds.'
+      : 'Replay a frozen holdout cycle or schedule your own candidate estimates.'} />
     <DataState query={config} loading="Loading scheduler capabilities…">
-      {(data) => <Builder config={data} onSaved={() => setRevision((value) => value + 1)} />}
+      {(data) => <Builder config={data} fixtureRows={fixtureRows} onSaved={() => setRevision((value) => value + 1)} />}
     </DataState>
     <History key={revision} />
   </>

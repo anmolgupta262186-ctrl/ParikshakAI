@@ -486,3 +486,239 @@ The dark local dashboard provides Overview, Test Scheduler, Benchmark Explorer, 
 The API latency measurements are in the M5 entry. The ignored `data/m56-verification/` directory contains the measurement and regression logs, production smoke output, and the starting checksums. Exact setup, service commands, localhost URLs and configuration overrides are in [README.md](README.md).
 
 The ABB benchmark remains retrospective and covers observed executions. Cost-based scheduling requires custom integer estimates with consistent units. DVC reports the changed application source and uv lock as modified pipeline dependencies, so the dashboard describes the recorded M4 reproduction. No ABB models were retrained and no additional industrial datasets were downloaded. This completes the local M6 handoff for a separately authorized M7.
+
+## 2026-12-11 · M7 complete
+
+The replay covers the previously observed ABB holdouts as exploratory retrospective evidence. It assumes observed execution candidates and full feedback from completed earlier cycles. Each cycle's rankings were prepared before its outcomes were queried. The fixed reference uses the last 24 validation cycles. Monitoring uses disjoint eight-cycle batches and the final five-cycle Paint Control batch. Promotion evidence uses up to 160 completed training cycles, followed by 12 calibration cycles and 16 comparison cycles. Policy parameters and the ordered M2 feature contract are in [config/m7.toml](config/m7.toml) and [ARCHITECTURE.md](ARCHITECTURE.md#m7-adaptive-evaluation-protocol-v1).
+
+Evidently **0.7.23** is the new direct runtime dependency. Its import relies on a pandas helper removed in 3.1, so uv constrains the existing transitive pandas dependency to **3.0.6**. No frozen bundles were regenerated in place. MLflow warned that the historical model packages declare pandas 3.1.2. Their loaded predictions matched both original aliases exactly on all 14,842 probabilities across the two datasets. Each replay report contains Evidently's raw Jensen–Shannon distance and the application records base-2 distances, missingness, invalid values, sample counts, distribution bins, outcome prevalence, AP, ROC-AUC, Brier, reliability, execution-budget recall, and APFD-style. [Evidently compatibility issue](https://github.com/evidentlyai/evidently/issues/1974)
+
+### Benchmark results
+
+Recall pools failed executions and uses the same floored per-cycle budgets and execution candidates for all four strategies. AP and Brier pool executions. APFD-style averages across cycles containing failures.
+
+| Dataset | Strategy | Recall 10% | Recall 20% | Recall 30% | Recall 50% | AP | Brier | APFD-style |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Paint Control | Frozen validation-selected | 32.11% | 42.81% | 48.49% | 58.19% | 0.3704 | 0.0639 | 0.6859 |
+| Paint Control | Frozen smoothed history | 41.81% | 54.18% | 64.55% | 78.60% | 0.4075 | 0.0796 | 0.8445 |
+| Paint Control | Periodic | 32.11% | 42.81% | 48.49% | 58.19% | 0.3704 | 0.0639 | 0.6859 |
+| Paint Control | Drift/performance triggered | 35.12% | 45.48% | 49.50% | 60.87% | 0.3835 | 0.0597 | 0.7295 |
+| IOF/ROL | Frozen validation-selected | 18.09% | 31.23% | 42.40% | 63.75% | 0.6511 | 0.1923 | 0.6319 |
+| IOF/ROL | Frozen smoothed history | 18.84% | 33.21% | 45.14% | 67.33% | 0.6928 | 0.1733 | 0.6339 |
+| IOF/ROL | Periodic | 18.09% | 31.23% | 42.40% | 63.75% | 0.6511 | 0.1923 | 0.6319 |
+| IOF/ROL | Drift/performance triggered | 18.09% | 31.23% | 42.40% | 63.75% | 0.6511 | 0.1923 | 0.6319 |
+
+The 53 Paint Control cycles contained 3,782 executions and 299 failures. The 48 IOF/ROL cycles contained 3,639 executions and 1,316 failures. Frozen smoothed history gave the highest recall across all four budgets in both datasets. The Paint Control triggered policy improved 20% recall over the frozen selected model by 2.68 percentage points and reduced Brier from 0.0639 to 0.0597. Both adaptive IOF/ROL policies and the periodic Paint Control policy continued to use the original selected model throughout their replay.
+
+### Observed monitoring and policy activity
+
+Each policy monitored its own active forecasts. Feature and prediction alerts summarize marginal differences. Performance and calibration signals compare with the fixed validation anchor. These observations establish no causal change in how the input relates to outcomes.
+
+| Dataset | Policy | Windows | Feature drift | Prediction drift | Prevalence | Performance | Calibration | Trigger cutoffs | Learned fits | Candidate rejections | Promotions | Fit seconds |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| Paint Control | Periodic | 7 | 7 | 7 | 1 | 4 | 2 | 331 | 2 | 3 | 0 | 1.492 |
+| Paint Control | Triggered | 7 | 7 | 7 | 1 | 3 | 1 | 315, 331, 347 | 6 | 8 | 1 | 5.237 |
+| IOF/ROL | Periodic | 6 | 6 | 5 | 3 | 1 | 1 | 296 | 2 | 3 | 0 | 0.452 |
+| IOF/ROL | Triggered | 6 | 6 | 5 | 3 | 1 | 1 | 288, 304 | 4 | 6 | 0 | 1.151 |
+
+There were 26 monitored policy windows covering 13 distinct chronological batches. No window raised a missingness increase or invalid-values alert. All five triggered-policy training rounds came from sustained feature drift. The periodic policy made two scheduled attempts. The seven total rounds produced 14 learned fits and seven fixed smoothed-baseline evaluations, with one MLflow run and one verified registered candidate version per strategy and round. Measured fit plus calibration time was 8.332 s. All effective native fit pools were at most four threads with one-thread BLAS. Reference anchors were cycles 276–299 in Paint Control and 249–272 in IOF/ROL.
+
+### Candidate metrics and registry decisions
+
+Metrics below come from the decision-time comparison window for each round. The artifacts include incumbent and baseline metrics, paired bounds, exact window fingerprints, and each rejection reason. LC is the logistic challenger. XGB uses the original dataset-specific tuned configuration. SH is the fixed smoothed history formula.
+
+| Dataset / policy | Cutoff | LC recall / AP / Brier | XGB recall / AP / Brier | SH recall / AP / Brier | Decision |
+| --- | ---: | --- | --- | --- | --- |
+| Paint Control / triggered | 315 | 95.12% / 0.5207 / 0.0247 | 73.17% / 0.3280 / 0.0252 | 90.24% / 0.5239 / 0.0664 | Promoted logistic v2 from cycle 316 and rejected two candidates |
+| Paint Control / periodic | 331 | 46.30% / 0.4341 / 0.2083 | 45.68% / 0.4733 / 0.1439 | 43.83% / 0.4190 / 0.1098 | Rejected all three |
+| Paint Control / triggered | 331 | 46.30% / 0.4341 / 0.2083 | 45.68% / 0.4733 / 0.1439 | 43.83% / 0.4190 / 0.1098 | Rejected all three |
+| Paint Control / triggered | 347 | 50.62% / 0.5059 / 0.0677 | 53.09% / 0.5470 / 0.0696 | 53.09% / 0.5725 / 0.0683 | Rejected all three |
+| IOF/ROL / triggered | 288 | 39.82% / 0.4976 / 0.1653 | 28.60% / 0.4278 / 0.1791 | 41.88% / 0.5795 / 0.1413 | Rejected all three |
+| IOF/ROL / periodic | 296 | 28.21% / 0.6451 / 0.2303 | 27.44% / 0.6266 / 0.2441 | 28.46% / 0.7298 / 0.1894 | Rejected all three |
+| IOF/ROL / triggered | 304 | 28.54% / 0.7140 / 0.2625 | 26.34% / 0.6576 / 0.2878 | 27.80% / 0.7270 / 0.2081 | Rejected all three |
+
+The Paint Control triggered policy promoted logistic v2 at decision cutoff 315, effective from cycle 316. The decision compared 1,253 executions and 41 failures over cycles 300–315. Recall at 20% was 95.12%, versus 21.95% for the incumbent and 90.24% for smoothed history. The paired lower recall differences were +28.57 percentage points versus the incumbent and 0.00 versus smoothed history. Candidate AP was 0.5207 and Brier was 0.0247. Twenty candidates were rejected for champion recall or paired uncertainty, baseline recall, AP, Brier, or ECE guardrails. All comparison and promotion decisions used the declared windows at their cutoffs.
+
+| Dataset / policy | Versions under `abb-evaluation-v1` | `adaptive-champion` |
+| --- | --- | --- |
+| Paint Control / periodic | v1–v4 | v1 frozen selected |
+| Paint Control / triggered | v1–v10 | v2 logistic |
+| IOF/ROL / periodic | v1–v4 | v1 frozen selected |
+| IOF/ROL / triggered | v1–v7 | v1 frozen selected |
+
+Each original `parikshakai-{dataset}` model retains `validation-selected` at v1 and `historical-reference` at v2. The earlier incomplete Paint Control attempt `abb-v1` remains auditable. It initialized two isolated champions and registered one challenger before a metrics logging API error ended the attempt. Its candidate evidence was recovered from its verified bundle and cutoff and logged as an aborted replay. The complete comparison uses `abb-evaluation-v1`. The synthetic lifecycle fixture verifies initialization v1, approved promotion v2 and explicit rollback v1, including source, target and reason, without changing the industrial replay aliases.
+
+### Verification and resource measurements
+
+- GNU time measured **37.37 s** wall time, **63.26 s** user CPU, **3.69 s** system CPU and **509,000 KiB** peak RSS for both datasets in the primary replay. The per-dataset elapsed times were 20.66 s for Paint Control and 11.72 s for IOF/ROL, cumulative process RSS high-water marks of 480,396 and 509,000 KiB. The difference from total time includes process startup and import overhead.
+- DVC **3.67.1** reran all five stages in an isolated temporary no-SCM workspace in **46.80 s** with **346,020 KiB** peak RSS. The comparison caught and the source fix corrected a CSV column ordering regression from the initial refactor. The final normalized snapshots and feature exports and manifests were byte-identical. All 51,947 score identities and threshold decisions matched, with maximum absolute differences of `4.44e-16` on Paint Control and `3.33e-16` on IOF/ROL, all from random forest. The 17,170 non-timing scheduler rows, the 20 deterministic dataset reports, the two deterministic synthetic cost files and the benchmark protocol matched. The recorded M4 pipeline lock and outputs were preserved.
+- The full Python suite passed **147 tests in 69.59 s**. Tests covered controlled drift, stability, missing data and single-class windows, chronological cutoffs, model validation, alias failure before and after an update, interrupted acknowledgements, reconciliation, synthetic rollback, and read-only API behavior. The 32 warnings came from dependency deprecations and MLflow's model input-example recommendation.
+- Frontend lint, TypeScript checking, and the production build passed. Vite built in **547 ms**. The browser suite passed **11 tests in 30.9 s** against loopback FastAPI and real replay records, including missing-monitoring handling and model lifecycle navigation.
+- All **113** original file SHA-256 checks passed. The frozen registry probability verification had zero maximum absolute error for each of the four alias/dataset pairs.
+
+The dashboard reads eight paginated versioned resources for monitoring summaries, drift, labeled performance, decisions, candidates, lifecycle history, active versions and benchmark comparisons. It shows current and reference distributions, the cutoff and scoring version, alert counts, a trend chart, decisions, rollbacks when recorded, and the frozen comparison. Model Registry exposes both the historical aliases and adaptive identities. All fitting and alias writes are explicit CLI operations.
+
+An independent repeat imported the pinned historical artifacts into a fresh MLflow store and reproduced all benchmark metrics, 26 windows and alerts, 26 retraining decisions, 21 candidate assessments and the same cycle-315 promotion. Fit time and run IDs are specific to each execution. The repeat took **42.74 s** and peaked at **510,208 KiB**. The explicit CLI rollback in the repeat registry restored Paint Control v1 from v2 and reconciled to the same v1. The primary exploratory replay still resolves Paint Control's triggered alias to v2.
+
+### Reproduction commands
+
+Run from the repository root. These commands assume the pinned ABB data, original frozen outputs, and historical MLflow imports are on disk. For a new replay, choose a fresh namespace and output directory.
+
+```bash
+export UV_CACHE_DIR=.uv-cache UV_OFFLINE=1
+export MLFLOW_DISABLE_TELEMETRY=1 MLFLOW_DISABLE_AGENT_HINT=1 DO_NOT_TRACK=1
+uv sync --locked
+mkdir -p data/m7-verification
+uv run --locked parikshakai adaptive --namespace abb-dry-run-next \
+  replay paintcontrol iofrol --promotion dry-run --output data/m7-dry-run-next
+/usr/bin/time -v -o data/m7-verification/replay-next.time \
+  uv run --locked parikshakai adaptive --namespace abb-evaluation-next \
+  replay paintcontrol iofrol --promotion automatic --output data/m7-evaluation-next
+uv run --locked parikshakai tracking verify paintcontrol iofrol
+sha256sum -c data/m56-verification/frozen-before.sha256
+```
+
+For a repeat with isolated MLflow and application databases, the stored historical M2/M3 source directories are reused. The final two commands below verify the triggered Paint Control replacement and roll it back in the isolated repeat registry.
+
+```bash
+repeat_uri="sqlite:///$PWD/data/m7-verification/repeat-next-mlflow/tracking.db"
+uv run --locked parikshakai tracking --tracking-uri "$repeat_uri" import paintcontrol iofrol
+uv run --locked parikshakai adaptive --namespace abb-repeat-next --tracking-uri "$repeat_uri" \
+  --database data/m7-verification/repeat-next-app.db replay paintcontrol iofrol \
+  --promotion automatic --output data/m7-repeat-next
+uv run --locked parikshakai adaptive --namespace abb-repeat-next --tracking-uri "$repeat_uri" \
+  --database data/m7-verification/repeat-next-app.db lifecycle active paintcontrol --strategy triggered
+uv run --locked parikshakai adaptive --namespace abb-repeat-next --tracking-uri "$repeat_uri" \
+  --database data/m7-verification/repeat-next-app.db lifecycle rollback paintcontrol --strategy triggered \
+  --version 1 --approve --reason "Verify rollback in the independent retrospective reproduction registry"
+```
+
+For operator review, use `--promotion review` and inspect `candidates` and `retraining` in the dashboard. Use `lifecycle promote DATASET --strategy POLICY --version VERSION --approve --reason REASON` in that namespace to apply the selected eligible challenger to the isolated replay alias. Use `lifecycle reconcile` after an interrupted transition. The lifecycle commands use the local SQLite tracking URI.
+
+```bash
+project_root="$PWD"
+dvc_workspace="$(mktemp -d /tmp/parikshakai-m7-dvc.XXXXXX)"
+mkdir -p "$dvc_workspace/.dvc" "$dvc_workspace/data/raw"
+cp -a pyproject.toml uv.lock .python-version .dvcignore .gitignore dvc.yaml dvc.lock config src "$dvc_workspace/"
+cp data/raw/*.csv data/raw/*.csv.dvc "$dvc_workspace/data/raw/"
+cat > "$dvc_workspace/.dvc/config" <<'DVC'
+[core]
+    no_scm = true
+    site_cache_dir = ../data/dvc-site-cache
+    check_update = false
+    autostage = false
+DVC
+(
+  cd "$dvc_workspace"
+  export UV_CACHE_DIR="$project_root/.uv-cache" DVC_NO_ANALYTICS=1
+  uv sync --locked
+  /usr/bin/time -v uv run --locked dvc repro --force --no-run-cache
+  uv run --locked dvc status
+  ln -s "$project_root/data/m2" "$project_root/data/m3" "$project_root/data/normalized" data/
+  uv run --locked python "$project_root/data/m4-verification/compare.py"
+)
+```
+
+```bash
+uv run --locked pytest
+npm --prefix frontend run lint
+npm --prefix frontend run typecheck
+npm --prefix frontend run build
+uv run --locked python - <<'PY'
+import sqlite3
+with sqlite3.connect("data/app/schedules.db") as source, sqlite3.connect(
+    "data/m7-verification/playwright-app.db"
+) as target:
+    source.backup(target)
+PY
+PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/google-chrome npm --prefix frontend run test:e2e
+```
+
+Verification outputs are under `data/m7-verification/`, including the synthetic and repeat lifecycle journals, frozen alias prediction comparison, DVC comparison and isolated lock, regression logs, replay timings, and the primary replay's SHA-256 manifest. The primary per-dataset outputs are under `data/m7-evaluation/`. The measured use of the local API and the dashboard relies on the application database from the primary replay. The Playwright command uses a copy so browser scheduling tests have their own local state. The CLI creates candidate packages only for trusted local operator workflows and stores them in the configured MLflow artifact root.
+
+### Limitations and M8 readiness
+
+M7 supports local monitoring and manually invoked adaptation. The observed holdouts support retrospective comparison only. The fixed validation anchor can exaggerate alert frequency because historical counts accumulate and its labels overlap the original model selection. Whole-cycle paired bootstrap gives a descriptive lower bound from small samples of four-cycle blocks. A repeated case can still correlate outcomes across blocks. The replay assumes full feedback and observed candidates, and the performance figures report ranking quality and compute overhead. A future CI integration needs timestamped candidate plans, outcomes and pre-execution cost estimates, a new chronological evaluation cohort, and behavior measured under selective feedback. GitHub Actions, Docker and AWS remain deferred.
+
+## 2026-12-11 · M8 local implementation and verification
+
+M8 adds the independent `parikshakai.pytest_ci` CLI and hook reporter, the generated offline dashboard, two GitHub Actions workflows, and Compose packaging for FastAPI, the built React frontend, and optional MLflow. The integrations used Python 3.12.16 and uv 0.13.14 on Ubuntu, with Node.js 24.22.3 and npm 11.19.1 for frontend checks. Industrial replays, training and the Google dataset were outside the M8 workload.
+
+### Prospective execution evidence
+
+Each run wrote a Git-backed candidate manifest, cutoff, labeled duration estimates, JSON/CSV plan and schedule fingerprint before executing tests. The outcome record preserves order, actual phase timing, statuses, and full required candidate coverage. Reprocessing the saved events reproduced all six execution records and their fingerprints. The independent tests also verified that outcomes recorded after a cutoff leave that plan's bytes and estimates intact.
+
+| Workload and mode | Eligible | Selected | Deferred | Completed | Outcomes | Exit | Suite wall (s) |
+| --- | ---: | ---: | ---: | ---: | --- | ---: | ---: |
+| ParikshakAI cold, prioritized full, count 20 | 157 | 20 | 137 | 157 | 157 passed | 0 | 85.489 |
+| ParikshakAI informed, fast feedback, 10 estimated seconds | 157 | 134 | 23 | 157 | 157 passed | 0 | 100.559 |
+| ContextForge cold, prioritized full, count 20 | 129 | 20 | 109 | 129 | 120 passed, 9 skipped | 0 | 6.762 |
+| ContextForge informed, fast feedback, 1 estimated second | 129 | 92 | 37 | 129 | 120 passed, 9 skipped | 0 | 12.987 |
+| Generated fixture cold, prioritized full, count 2 | 5 | 2 | 3 | 5 | 3 passed, 1 skipped, 1 deliberately failed | 1 | 1.076 |
+| Generated fixture informed, fast feedback, count 2 | 5 | 2 | 3 | 5 | 3 passed, 1 skipped, 1 deliberately failed | 1 | 1.852 |
+
+| Workload and plan | Discovery (s) | Planning (ms) | Whole-cohort estimate (s) | Actual test phases (s) | Outside finished protocols (s) | Reporter writes (ms) | First failure (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| ParikshakAI cold | 3.875 | 22.595 | 157.000 | 75.246 | 10.121 | 34.062 | — |
+| ParikshakAI informed | 4.429 | 37.244 | 75.246 | 86.412 | 14.040 | 19.245 | — |
+| ContextForge cold | 3.075 | 2.009 | 129.000 | 3.451 | 3.225 | 12.559 | — |
+| ContextForge informed | 3.625 | 7.714 | 12.449 | 4.928 | 7.872 | 59.122 | — |
+| Generated fixture cold | 0.918 | 0.954 | 5.000 | 0.229 | 0.798 | 0.939 | 0.849 |
+| Generated fixture informed | 0.717 | 1.069 | 1.229 | 0.254 | 1.534 | 0.888 | 0.680 |
+
+The duration comparison uses the same completed node IDs on both sides and sums pytest's setup, call and teardown measurements for actual time. The cold estimate assigns one second to each node. The history estimate retains that default for skipped IDs without eligible timing. Discovery is an extra collect-only process. Planning time covers history reading, estimation, selection and fingerprint construction. Suite wall time includes re-collection, both pytest processes when applicable, and orchestration. Time outside finished protocols sums process time less completed test-protocol intervals. Reporter-write time is measured inside the hooks and overlaps the other measurements. These are individual runs with host and fixture variation.
+
+The generated fixture is independent and uses seed 42. Its source SHA-256 is `2cefb615b15cf63315f4a8a4365b5424ff19c356f8a3500e673573aa46cfcf67`. Its deliberate failure moved from fifth in the cold run to first in the informed run. The informed selected phase exited 1 and the deferred phase ran all three remaining candidates and exited 0. The comprehensive result stayed at exit 1. The isolated MLflow store contains two measured runs and two versions of the JSON baseline estimates. The optional local MLflow HTTP service resolved `fixture-active` to version 2.
+
+ParikshakAI's measured base commit was `f34cbd893f097f4c01f921d5e4cd1d54329bfe2e`. Its manifests also fingerprinted the working-tree M7 and M8 changes. ContextForge ran at `13588f9d82bfaee3b97a64ca82cadc07eb9a2606` from a temporary checkout. Its lock and `pyproject.toml` require Python 3.12 and include FastAPI, LangChain/LangGraph, sentence-transformers, CPU Torch, Qdrant and pytest. The run reused its existing Python 3.12.16 environment and read the existing pinned MiniLM model through a link in the copy. Live service tests retained their normal skips. The original ContextForge Git status was clean before and after. A restricted-sandbox attempt stalled in the first API test and produced exit 124, an interrupted test and zero completed candidates. Loopback permission enabled the successful repeat. The two real workloads yielded no natural failures and provide no effectiveness estimate.
+
+### Regression, CI and packaging checks
+
+- `uv sync --locked` and `uv run --locked pytest` succeeded. The direct run passed **157 tests in 74.10 s** with 32 warnings from existing framework deprecations and the MLflow input-example recommendation. The ten M8 cases cover immutable cutoffs, node changes, retries and duplicate handling, strict budgets, fallback, phase timing, interrupts and fixture reproducibility. The separate integration smoke passed.
+- `npm ci`, lint, TypeScript checks and both production builds passed. The loopback API build took **670 ms** and the container-style same-origin build took **663 ms**. Chrome 158 ran **13 passing Playwright tests** across 11 original dashboard cases and 2 offline production-preview cases. The original tests used an isolated SQLite copy of the M7 records.
+- `bash scripts/setup.sh` and `bash scripts/start.sh --demo` succeeded. Loopback HTTP verified the dashboard, API readiness, fixture evidence and optional MLflow health and alias resolution. The fixture path uses its own SQLite and artifact directories. A locked non-editable package installation in a separate workspace with no industrial files served the fixture successfully and returned an empty industrial dataset list.
+- All **113 original SHA-256 checks** passed. Both datasets retain `validation-selected` v1 and `historical-reference` v2. The largest absolute prediction discrepancy was **0.0** for all four alias/dataset pairs. The primary M7 adaptive aliases resolve to the recorded versions v1/v2 for Paint Control and v1/v1 for IOF/ROL, in periodic/triggered order.
+- actionlint 1.7.12 accepted both pinned workflows. Local equivalents passed with installed Chrome. Hosted workflow execution remains pending because this checkout has no Git remote.
+- The Compose file passed the upstream JSON Schema check. Docker Hub and GHCR published the pinned base image references. Docker, Compose and the daemon socket were absent. Container build, Compose startup and HTTP smoke inside containers remain blocked. Docker installation prerequisites and commands are in README.md.
+- M8 is locally verified. Hosted and container runs remain outstanding. Prospective prioritization claims require fresh chronological runs with observed natural failures and a fair baseline. M9 awaits explicit direction.
+
+### Reproduction commands
+
+Run from the repository root with a fresh evidence parent. Loopback-enabled local execution is required for existing API integration tests.
+
+```bash
+export UV_CACHE_DIR="$PWD/.uv-cache" MLFLOW_DISABLE_TELEMETRY=1 MLFLOW_DISABLE_AGENT_HINT=1 DO_NOT_TRACK=1
+uv sync --locked
+history="data/m8-repeat"
+uv run --locked python -m parikshakai.pytest_ci --repo . --repository ParikshakAI --timeout 240 \
+  run --output "$history/cold" --history "$history" --count 20 \
+  --mandatory tests/test_abb_csv.py::test_three_cycles_get_three_partitions --mode prioritized-full
+uv run --locked python -m parikshakai.pytest_ci --repo . --repository ParikshakAI --timeout 240 \
+  run --output "$history/informed" --history "$history" --seconds 10 --mode fast-feedback
+uv run --locked pytest
+uv run --locked parikshakai tracking verify paintcontrol iofrol
+sha256sum -c data/m56-verification/frozen-before.sha256
+bash scripts/setup.sh
+bash scripts/start.sh --demo
+```
+
+In another terminal, use an isolated ContextForge checkout and the existing compatible interpreter and MiniLM files. Use a fresh history parent for a cold measurement.
+
+```bash
+context_source="$(realpath ../ContextForge)"
+context_copy="$(mktemp -d /tmp/parikshak-contextforge.XXXXXX)"
+git clone --no-local "$context_source" "$context_copy/checkout"
+mkdir -p "$context_copy/checkout/.local"
+ln -s "$context_source/.local/models" "$context_copy/checkout/.local/models"
+export HF_HUB_OFFLINE=1 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2
+export LANGSMITH_TRACING=false TOKENIZERS_PARALLELISM=false
+history="data/m8-contextforge-repeat"
+.venv/bin/python -m parikshakai.pytest_ci --repo "$context_copy/checkout" \
+  --repository anmolgupta262186-ctrl/ContextForge --python "$context_source/.venv/bin/python" --timeout 90 \
+  run --output "$history/cold" --history "$history" --count 20 --mode prioritized-full
+.venv/bin/python -m parikshakai.pytest_ci --repo "$context_copy/checkout" \
+  --repository anmolgupta262186-ctrl/ContextForge --python "$context_source/.venv/bin/python" --timeout 90 \
+  run --output "$history/informed" --history "$history" --seconds 1 --mode fast-feedback
+```
+
+The local logs, phase events, manifests, plans, execution fingerprints, demo evidence, hashes, and registry checks are under `data/m8-verification/`. Primary folders are `parikshakai-cold`, `parikshakai-informed`, `contextforge-final`, and `demo-final`. The [README](README.md) contains the reusable CI caller, browser, Docker and pinned industrial reproduction commands.

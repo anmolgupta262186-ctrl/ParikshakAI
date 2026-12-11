@@ -12,7 +12,7 @@ import yaml
 from ..features import FEATURES, VERSION, digest
 from ..ingest import read_report
 from ..m3_inputs import STRATEGIES, load_holdout
-from ..sources import Config
+from ..sources import Config, SplitPolicy
 from .config import Settings
 from .errors import ApiError
 
@@ -80,7 +80,8 @@ def read_rows(path: Path):
 class Artifacts:
     def __init__(self, settings: Settings):
         self.settings = settings
-        self.config = Config.read(settings.config)
+        self.config = (Config(settings.demo, settings.demo, SplitPolicy(70, 15), {})
+                       if settings.demo else Config.read(settings.config))
         self.cache = {}
         self.lock = Lock()
 
@@ -188,10 +189,14 @@ class Artifacts:
         return self.cached(("m3-rows", dataset, report), [path], lambda: read_rows(path))
 
     def scalability(self):
+        if self.settings.demo:
+            return []
         path = self.settings.m3 / "synthetic/scheduler_performance.csv"
         return self.cached(("scalability",), [path], lambda: read_rows(path))
 
     def lineage(self):
+        if self.settings.demo:
+            return {"scope": "generated fixture", "stages": [], "sources": [], "reproduction": None}
         manifest, lock = (self.settings.pipeline / name for name in ("dvc.yaml", "dvc.lock"))
 
         def load():

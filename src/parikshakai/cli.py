@@ -69,6 +69,9 @@ def main(argv: list[str] | None = None) -> int:
             command.add_argument("--m2", type=Path, default=Path("data/m2"))
         if action == "import":
             command.add_argument("--m3", type=Path, default=Path("data/m3"))
+    from .monitoring import commands as adaptive
+
+    adaptive.arguments(commands)
     args = parser.parse_args(argv)
 
     try:
@@ -96,6 +99,8 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError(f"unknown dataset keys: {', '.join(sorted(unknown))}")
         if args.command == "tracking":
             _tracking(args, config, names)
+        elif args.command == "adaptive":
+            adaptive.run(args, config, names)
         elif args.command == "benchmark":
             from .replay import benchmark
             benchmark(config, names, args.m2, args.output, trained=args.trained_from, features=args.features_from)

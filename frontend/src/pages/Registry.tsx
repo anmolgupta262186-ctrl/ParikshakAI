@@ -1,5 +1,7 @@
 import { ExternalLink } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import AdaptiveVersions from './AdaptiveVersions'
 import { useApi } from '../api'
 import type { Config, Dataset, Experiment, ModelVersion, RunDetail, RunList } from '../contracts'
 import { DataState, Notice, PageHeading, Panel, Table, decimal, humanize, integer, strategyName } from '../ui'
@@ -53,7 +55,7 @@ function ExperimentRuns({ experiment, onRun }: { experiment: Experiment; onRun: 
 
 function Versions({ dataset, onRun }: { dataset: Dataset; onRun: (id: string) => void }) {
   const query = useApi<ModelVersion[]>(`/registry/${encodeURIComponent(dataset.key)}/versions`)
-  return <Panel title={`${dataset.name} model versions`} description="Read-only aliases and frozen model lineage.">
+  return <Panel title={`${dataset.name} model versions`} description="Frozen aliases and original model lineage.">
     <DataState query={query}>{(versions) => versions.length ? <div className="version-grid">
       {[...versions].sort((a, b) => Number(a.version) - Number(b.version)).map((version) =>
         <article className="version-card" key={version.version}>
@@ -96,7 +98,13 @@ export default function Registry() {
     {selected && <ExperimentRuns key={selected.id} experiment={selected} onRun={setRun} />}
     {run && <RunMetrics key={run} id={run} />}
     <DataState query={datasets}>{(items) => items.length ? items.map((dataset) =>
-      <Versions key={dataset.key} dataset={dataset} onRun={setRun} />) : <Notice>No datasets are configured.</Notice>}
+      <div key={dataset.key}>
+        <Versions dataset={dataset} onRun={setRun} />
+        <Panel title={`${dataset.name} adaptive versions`}
+          action={<Link className="button secondary" to={`/monitoring?dataset=${encodeURIComponent(dataset.key)}`}>View model lifecycle</Link>}>
+          <AdaptiveVersions dataset={dataset.key} />
+        </Panel>
+      </div>) : <Notice>No datasets are configured.</Notice>}
     </DataState>
   </>
 }

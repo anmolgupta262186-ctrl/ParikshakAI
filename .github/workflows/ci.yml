@@ -1,0 +1,56 @@
+name: Regression and offline demo
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      UV_CACHE_DIR: .uv-cache
+      MLFLOW_DISABLE_TELEMETRY: '1'
+      MLFLOW_DISABLE_AGENT_HINT: '1'
+      DO_NOT_TRACK: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.13.14'
+          python-version: '3.12.16'
+          enable-cache: false
+      - name: Install locked Python dependencies
+        run: uv sync --locked
+      - name: Python regression tests
+        run: uv run --locked pytest
+      - name: Pytest integration smoke test
+        run: uv run --locked pytest -q tests/test_pytest_ci.py::test_discovery_history_and_prioritized_comprehensive_execution
+      - name: Generate and verify the offline demo
+        run: uv run --locked python -m parikshakai.demo --output data/ci-demo
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - name: Install locked frontend dependencies
+        run: npm --prefix frontend ci
+      - name: Lint frontend
+        run: npm --prefix frontend run lint
+      - name: Check TypeScript
+        run: npm --prefix frontend run typecheck
+      - name: Build production frontend
+        env:
+          VITE_API_URL: http://127.0.0.1:18000/api/v1
+        run: npm --prefix frontend run build
+      - name: Install Chromium
+        run: npm --prefix frontend exec -- playwright install chromium
+      - name: Browser tests against the fixture API and production frontend
+        env:
+          PLAYWRIGHT_DEMO_DIR: data/ci-demo
+        run: npm --prefix frontend run test:e2e

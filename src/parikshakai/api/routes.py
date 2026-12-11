@@ -1,6 +1,7 @@
 """Version one HTTP routes."""
 
 from dataclasses import asdict
+import json
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Path, Query, Response
@@ -28,12 +29,34 @@ def page(items, offset, limit):
 def make_router(settings, artifacts, registry, schedules):
     router = APIRouter(prefix="/api/v1")
 
+    def demo_report():
+        if settings.demo is None:
+            raise ApiError(404, "demo_disabled", "Offline demonstration mode is disabled.")
+        path = settings.demo / "evidence.json"
+        try:
+            report = artifacts.cached(("demo",), [path], lambda: json.loads(path.read_text(encoding="utf-8")))
+            if report["origin"] != "generated-fixture" or len(report["runs"]) != 2:
+                raise ValueError("invalid demonstration data")
+        except (*ARTIFACT_ERRORS, ApiError):
+            raise ApiError(503, "demo_unavailable", "Generate offline demonstration evidence first.") from None
+        return report
+
+    @router.get("/demo", tags=["system"])
+    def demo():
+        return demo_report()
+
     @router.get("/health/live", tags=["system"])
     def live():
         return {"status": "alive"}
 
     @router.get("/health/ready", tags=["system"], responses={503: {"description": "Required artifacts unavailable"}})
     def ready():
+        if settings.demo:
+            try:
+                demo_report()
+            except ApiError:
+                return JSONResponse({"status": "degraded", "datasets": {}, "mode": "demo"}, status_code=503)
+            return {"status": "ready", "datasets": {}, "mode": "demo"}
         checks = {}
         for dataset in artifacts.config.datasets:
             try:
@@ -54,7 +77,7 @@ def make_router(settings, artifacts, registry, schedules):
     @router.get("/config", tags=["system"])
     def config():
         return {
-            "api_version": "v1", "modes": ["historical", "custom"],
+            "api_version": "v1", "modes": ["custom"] if settings.demo else ["historical", "custom"],
             "historical_budget_kinds": ["count"], "custom_budget_kinds": ["count", "cost"],
             "count_ordering_methods": COUNT_ORDERS, "cost_ordering_methods": COST_ORDERS,
             "cost_selection_methods": COST_SELECTIONS, "strategies": STRATEGIES,

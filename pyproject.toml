@@ -5,6 +5,7 @@ description = "Adaptive test prioritization and optimization"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "dvc>=3.60,<4",
+    "evidently==0.7.23",
     "fastapi>=0.167,<1",
     "joblib>=1.4,<2",
     "mlflow>=3.9,<4",
@@ -29,3 +30,7 @@ dev = ["pytest>=8,<10"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.uv]
+# Evidently 0.7.23 imports a pandas helper removed in pandas 3.1.
+constraint-dependencies = ["pandas<3.1"]

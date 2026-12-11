@@ -1,0 +1,101 @@
+name: Reusable prioritized pytest with comprehensive validation
+
+on:
+  workflow_call:
+    inputs:
+      engine-repository:
+        description: Repository hosting the ParikshakAI integration
+        required: true
+        type: string
+      engine-ref:
+        description: Full commit SHA of the integration used in the caller
+        required: true
+        type: string
+      selected-count:
+        description: Number of tests in the initial selection
+        type: number
+        default: 20
+      mode:
+        description: prioritized-full or fast-feedback
+        type: string
+        default: fast-feedback
+      persist-history:
+        description: Cache repository test IDs, outcomes and durations on trusted default-branch pushes
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Validate integration pin
+        env:
+          ENGINE_REF: ${{ inputs.engine-ref }}
+        run: '[[ "$ENGINE_REF" =~ ^[a-fA-F0-9]{40}$ ]]'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: target
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.engine-repository }}
+          ref: ${{ inputs.engine-ref }}
+          path: engine
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.13.14'
+          python-version: '3.12.16'
+          enable-cache: false
+      - name: Install target's locked pytest environment
+        working-directory: target
+        env:
+          UV_CACHE_DIR: ${{ runner.temp }}/pytest-uv-cache
+        run: uv sync --locked
+      - name: Restore earlier test history
+        if: inputs.persist-history
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: ${{ runner.temp }}/pytest-history
+          key: pytest-history-v1-${{ github.repository_id }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: pytest-history-v1-${{ github.repository_id }}-
+      - name: Record a prospective plan and validate the full required suite
+        id: pytest
+        env:
+          ENGINE_DIR: ${{ github.workspace }}/engine/src
+          UV_CACHE_DIR: ${{ runner.temp }}/pytest-uv-cache
+          TARGET_REPO: ${{ github.repository }}
+          RUNNER_DIRECTORY: ${{ runner.temp }}
+          SELECTED_COUNT: ${{ inputs.selected-count }}
+          EXECUTION_MODE: ${{ inputs.mode }}
+        working-directory: target
+        run: |
+          PYTHONPATH="$ENGINE_DIR" uv run --locked python -m parikshakai.pytest_ci \
+            --repo . --repository "$TARGET_REPO" --timeout 600 run \
+            --output "$RUNNER_DIRECTORY/pytest-evidence" --history "$RUNNER_DIRECTORY/pytest-history" \
+            --count "$SELECTED_COUNT" --mode "$EXECUTION_MODE"
+      - name: Stage only the structured history record
+        id: history
+        if: >-
+          !cancelled() && inputs.persist-history && github.event_name == 'push'
+          && github.ref_name == github.event.repository.default_branch
+        env:
+          RUNNER_DIRECTORY: ${{ runner.temp }}
+        run: |
+          record="$RUNNER_DIRECTORY/pytest-evidence/execution.json"
+          if [[ -f "$record" ]]; then
+            history="$RUNNER_DIRECTORY/pytest-history/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            mkdir -p "$history"
+            cp "$record" "$history/execution.json"
+            echo 'saved=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Save test history for subsequent runs
+        if: ${{ !cancelled() && steps.history.outputs.saved == 'true' }}
+        uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: ${{ runner.temp }}/pytest-history
+          key: pytest-history-v1-${{ github.repository_id }}-${{ github.run_id }}-${{ github.run_attempt }}

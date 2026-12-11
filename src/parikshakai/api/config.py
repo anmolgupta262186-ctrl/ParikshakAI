@@ -31,6 +31,7 @@ class Settings:
     reproduction: Path = Path("data/m4-verification/comparison.json")
     database: Path = Path("data/app/schedules.db")
     tracking_uri: str | None = None
+    demo: Path | None = None
     mlflow_ui: str = "http://127.0.0.1:5000"
     origins: tuple[str, ...] = field(default=("http://127.0.0.1:5173", "http://localhost:5173"))
 
@@ -42,10 +43,14 @@ class Settings:
     @classmethod
     def from_env(cls):
         defaults = cls()
+        demo_name = os.getenv("PARIKSHAK_DEMO_DIR")
+        demo = Path(demo_name).resolve() if demo_name else None
         return cls(
             **{name: Path(os.getenv(f"PARIKSHAK_{name.upper()}", str(getattr(defaults, name))))
-               for name in ("config", "m2", "m3", "pipeline", "reproduction", "database")},
-            tracking_uri=os.getenv("PARIKSHAK_TRACKING_URI"),
+               for name in ("config", "m2", "m3", "pipeline", "reproduction")},
+            database=Path(os.getenv("PARIKSHAK_DATABASE", str(demo / "schedules.db" if demo else defaults.database))),
+            tracking_uri=os.getenv("PARIKSHAK_TRACKING_URI", f"sqlite:///{demo / 'tracking.db'}" if demo else None),
+            demo=demo,
             mlflow_ui=os.getenv("PARIKSHAK_MLFLOW_UI", defaults.mlflow_ui),
             origins=tuple(os.getenv("PARIKSHAK_ORIGINS", ",".join(defaults.origins)).split(",")),
         )

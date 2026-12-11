@@ -1,0 +1,84 @@
+services:
+  backend:
+    image: parikshakai-backend:local
+    build:
+      context: .
+      dockerfile: deploy/backend.Dockerfile
+    init: true
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - demo-state:/state
+    cpus: 2
+    mem_limit: 1g
+    read_only: true
+    tmpfs:
+      - /tmp
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/v1/health/ready', timeout=2).close()"]
+      interval: 10s
+      timeout: 3s
+      retries: 4
+      start_period: 45s
+  frontend:
+    build:
+      context: .
+      dockerfile: deploy/frontend.Dockerfile
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:5173:8080"
+    cpus: 0.5
+    mem_limit: 128m
+    read_only: true
+    tmpfs:
+      - /tmp
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+  mlflow:
+    image: parikshakai-backend:local
+    profiles: ["tracking"]
+    depends_on:
+      backend:
+        condition: service_healthy
+    init: true
+    command:
+      - mlflow
+      - server
+      - --host
+      - 0.0.0.0
+      - --port
+      - "5000"
+      - --workers
+      - "1"
+      - --backend-store-uri
+      - sqlite:////state/demo/tracking.db
+      - --registry-store-uri
+      - sqlite:////state/demo/tracking.db
+      - --default-artifact-root
+      - file:///state/demo/mlflow-artifacts
+      - --no-serve-artifacts
+      - --allowed-hosts
+      - "localhost:5000,127.0.0.1:5000"
+    ports:
+      - "127.0.0.1:5000:5000"
+    volumes:
+      - demo-state:/state
+    cpus: 1
+    mem_limit: 768m
+    read_only: true
+    tmpfs:
+      - /tmp
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:5000/health', timeout=2).close()"]
+      interval: 15s
+      timeout: 3s
+      retries: 4
+      start_period: 30s
+
+volumes:
+  demo-state:

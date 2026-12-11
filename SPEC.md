@@ -1,6 +1,6 @@
 # ParikshakAI specification
 
-ParikshakAI ranks tests by predicted failure probability and builds execution plans under explicit count or estimated-cost budgets. M0 and M1 deliver the data foundation. M2 delivers offline failure-probability benchmarks and frozen prediction bundles. M3 delivers an independent scheduler and retrospective ABB replay. M4 adds local experiment tracking, a model registry, and a reproducible offline pipeline. M5 and M6 expose those records and the scheduler through a local API and dashboard.
+ParikshakAI ranks tests by predicted failure probability and builds execution plans under explicit count or estimated-cost budgets. M0 and M1 deliver the data foundation. M2 delivers offline failure-probability benchmarks and frozen prediction bundles. M3 delivers an independent scheduler and retrospective ABB replay. M4 adds local experiment tracking, a model registry, and a reproducible offline pipeline. M5 and M6 expose those records and the scheduler through a local API and dashboard. M7 adds local monitoring, controlled adaptation, and versioned model lifecycle records.
 
 ## Functional requirements
 
@@ -14,8 +14,11 @@ ParikshakAI ranks tests by predicted failure probability and builds execution pl
 | M4 | Track experiments in local SQLite-backed MLflow, register the frozen validation-selected bundles and smoothed historical references, and reproduce ABB workloads with DVC. | Import seven measured strategy runs per ABB dataset and detect repeated imports. Optional CLI tracking records live fits and their separate holdout evaluations. Registry aliases load trusted local bundles and reproduce frozen scores within an absolute tolerance of `1e-12`. DVC tracks local raw inputs and reproduces ingestion, features, training with the frozen settings, evaluation, and scheduling in separate outputs. Verify restored cache bytes and compare reproduced predictions and metrics with M2 and M3. |
 | M5 | Serve a local, versioned API for frozen benchmark and lineage reads, interactive replay, custom scheduling, and read-only MLflow metadata. | The API validates complete historical cohorts, preserves the scheduler’s label-free inputs, bounds request work, supports local save and delete, and returns structured errors. Independent tests and loopback HTTP measurements cover the service. |
 | M6 | Provide an API-backed React dashboard with overview, scheduling, benchmark comparison, read-only registry, data lineage, and a monitoring placeholder. | The built dashboard displays actual measurements, supports count and custom cost scheduling, distinguishes retrospective outcomes, and handles partial service outages. Playwright exercises both scheduling modes and the measured-data views against local FastAPI. |
+| M7 | Monitor chronological feature and prediction distributions, missingness, outcomes, calibration and ranking. Evaluate fixed-configuration challengers through a local CLI and track verified model versions, promotion, reconciliation and rollback. | Reference and current cohorts have explicit cutoffs. Both ABB replays compare frozen and adaptive policies on identical observed executions. Candidate fits and evidence are tracked locally. Read-only API pages expose real data and distinguish exploratory replay, synthetic demonstrations, and local operations. Verify all original artifact hashes and frozen aliases. |
+| M8 | Discover and record real pytest candidates before execution, plan with per-repository history, and capture chronological outcomes and timing. | Separate discovery, planning, execution and ingestion. Export JSON and CSV, validate count and duration budgets and mandatory IDs, verify cutoffs and schedule fingerprints, distinguish missing/interrupted/skip outcomes, and execute all required candidates in both modes. |
+| M8 | Provide independent offline evidence, locked CI automation and local container packaging. | Verify generated fixture runs, both local repository integrations, regression suites and the original frozen hashes and aliases. CI uses generated data. Record hosted CI and Docker runtime verification separately from local tests. |
 
-M7 covers drift, adaptive retraining, promotion and rollback. Each milestone requires explicit direction before implementation.
+AWS deployment and any milestone after M8 require explicit direction.
 
 ## Non-functional requirements
 
@@ -29,3 +32,14 @@ M7 covers drift, adaptive retraining, promotion and rollback. Each milestone req
 ## Limits of the ABB datasets
 
 ABB exports provide executed tests and outcomes. Complete candidate manifests, repeat intent, production CI configuration, start times and measured per-run durations are unavailable. M3 evaluates retrospective observed-execution replay using full outcome feedback from earlier observed cycles. Failure counts are execution events. The sensitivity analysis groups by case and cycle. At the 10% count budget, smoothed history detected 41.81% of Paint Control failures and 18.84% of IOF/ROL failures in pooled replay. See the data contract in [ARCHITECTURE.md](ARCHITECTURE.md) and measured results, limitations and reproduction commands in [PROGRESS.md](PROGRESS.md). Live CI integration requires timestamped candidate plans, result telemetry and verified pre-execution costs.
+
+
+## Adaptive evaluation limits
+
+M7 replays the already observed ABB holdouts. Earlier eligible cycles provide all observed outcomes after completion. Candidate evaluation uses only the data available at its decision cutoff, and replacements take effect on subsequent cycles. Results depend on the historical export and its full-feedback assumption. Independent prospective validation requires fresh chronological CI telemetry, timestamped candidate manifests and a feedback policy representative of actual execution.
+
+## Prospective pytest contract
+
+The repository-local policy uses exact pytest node IDs and strictly earlier recorded outcomes. Failure and error observations, including observed retry failures, update a fixed Beta(1,1) baseline. Unseen IDs use risk 0.5 and a configurable default duration. Duration estimates derive from verified pytest phase seconds, rounded up to integer microseconds for selection. Count budgets and estimated-duration budgets apply to the first partition. Deferred candidates remain required.
+
+Both modes must preserve meaningful pytest exit statuses and complete coverage of the current required candidate set. A stale or invalid plan initiates a comprehensive run. A new full collection establishes its required cohort. Planned attempt failures and abnormal statuses can still make the final result fail. Record actual test coverage by distinct node ID and report code coverage separately if a project provides it. Prospective fixture evidence and retrospective ABB replay retain separate provenance and storage.
