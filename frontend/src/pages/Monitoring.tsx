@@ -114,15 +114,15 @@ function Performance({ dataset }: { dataset: string }) {
         <div className="monitoring-chart" aria-label="Recall, average precision and Brier score by completed cycle">
           <ResponsiveContainer width="100%" height={245} minWidth={240}>
             <LineChart data={rows.map((row) => ({ cycle: row.cutoff, ...row.payload }))}>
-              <CartesianGrid stroke="#334155" strokeDasharray="3 3" />
-              <XAxis dataKey="cycle" stroke="#94a3b8" /><YAxis domain={[0, 1]} stroke="#94a3b8" />
-              <Tooltip contentStyle={{ background: '#172033', borderColor: '#475569' }}
+              <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
+              <XAxis dataKey="cycle" stroke="var(--muted)" /><YAxis domain={[0, 1]} stroke="var(--muted)" />
+              <Tooltip contentStyle={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
                 formatter={(value) => typeof value === 'number' ? decimal(value) : value}
                 labelFormatter={(cycle) => `Completed cycle ${cycle}`} />
               <Legend />
-              <Line type="linear" dataKey="recall20" name="Recall at 20%" stroke="#5eead4" isAnimationActive={false} />
-              <Line type="linear" dataKey="average_precision" name="Average precision" stroke="#93c5fd" isAnimationActive={false} />
-              <Line type="linear" dataKey="brier_score" name="Brier score" stroke="#fbbf24" isAnimationActive={false} />
+              <Line type="linear" dataKey="recall20" name="Recall at 20%" strokeWidth={2} stroke="var(--chart-sage)" isAnimationActive={false} />
+              <Line type="linear" dataKey="average_precision" name="Average precision" strokeWidth={2} strokeDasharray="8 3" stroke="var(--chart-blue)" isAnimationActive={false} />
+              <Line type="linear" dataKey="brier_score" name="Brier score" strokeWidth={2} strokeDasharray="2 3" stroke="var(--chart-terracotta)" isAnimationActive={false} />
             </LineChart>
           </ResponsiveContainer>
         </div>

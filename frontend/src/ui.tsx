@@ -94,8 +94,10 @@ export function Pager({ offset, limit, total, onChange }: {
   </div>
 }
 
-export function Table({ label, headers, children }: { label: string; headers: string[]; children: ReactNode }) {
-  return <div className="table-wrap" role="region" aria-label={label} tabIndex={0}>
+export function Table({ label, headers, children, className = '' }: {
+  label: string; headers: string[]; children: ReactNode; className?: string
+}) {
+  return <div className={`table-wrap ${className}`} role="region" aria-label={label} tabIndex={0}>
     <table aria-label={label}>
       <thead><tr>{headers.map((header) => <th key={header} scope="col">{header}</th>)}</tr></thead>
       <tbody>{children}</tbody>

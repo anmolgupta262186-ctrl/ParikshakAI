@@ -75,15 +75,15 @@ function PipelineLineage() {
   return <>
     <Panel title="DVC dependency graph" description="Stages and their data dependencies from the pipeline manifest.">
       <DataState query={query}>{(data) => data.stages.length ? <>
-        <div className="stage-graph" role="list" aria-label="DVC stages in dependency order">
-          {data.stages.map((stage, index) => <div className="graph-stage" key={stage.name} role="listitem">
+        <ol className="stage-graph" aria-label="DVC stages in dependency order">
+          {data.stages.map((stage, index) => <li className="graph-stage" key={stage.name}>
             {index > 0 && <ArrowRight size={16} aria-hidden="true" />}
             <div>
               <strong>{humanize(stage.name)}</strong>
               <small>{stage.requires.length ? `Inputs: ${stage.requires.join(', ')}` : 'Inputs: pinned sources'}</small>
             </div>
-          </div>)}
-        </div>
+          </li>)}
+        </ol>
         <Table label="Pipeline dependencies" headers={['Stage', 'Recorded', 'Stage inputs', 'Outputs']}>
           {data.stages.map((stage) => <tr key={stage.name}><th scope="row">{humanize(stage.name)}</th>
             <td>{stage.recorded ? <span className="inline-flex items-center gap-1 accent"><Check size={15} /> Recorded</span> : 'Unrecorded'}</td>

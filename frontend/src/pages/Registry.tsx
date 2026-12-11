@@ -59,7 +59,7 @@ function Versions({ dataset, onRun }: { dataset: Dataset; onRun: (id: string) =>
     <DataState query={query}>{(versions) => versions.length ? <div className="version-grid">
       {[...versions].sort((a, b) => Number(a.version) - Number(b.version)).map((version) =>
         <article className="version-card" key={version.version}>
-          <div className="flex items-start justify-between gap-3">
+          <div className="version-header">
             <div><h3>{strategyName(version.tags.strategy || version.name)}</h3>
               <p className="mono muted">{version.name} · v{version.version}</p></div>
             <button className="button secondary" onClick={() => onRun(version.run_id)}>Inspect run</button>

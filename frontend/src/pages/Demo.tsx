@@ -103,9 +103,16 @@ function DemoContent({ view, evidence }: { view: View; evidence: Evidence }) {
   return <>
     <PageHeading title={title[view]} description="Generated pytest fixture with measured local outcomes." />
     {view === 'overview' && <Panel title="Offline demonstration" description={`Seed ${evidence.seed} generated ${informed.eligible} pytest candidates. Both runs completed every candidate, including the deliberate failure and a skip.`}>
-      <div className="actions">
-        <Link className="button primary" to="/scheduler">Open scheduler</Link>
-        <Link className="button secondary" to="/benchmarks">Explore measured results</Link>
+      <div className="demo-overview">
+        <dl className="result-stats">
+          <div><dt>Runs recorded</dt><dd>{runs.length}</dd></div>
+          <div><dt>Candidates per run</dt><dd>{informed.eligible}</dd></div>
+          <div><dt>Completed in history-informed run</dt><dd>{informed.completed} / {informed.eligible}</dd></div>
+        </dl>
+        <div className="actions">
+          <Link className="button primary" to="/scheduler">Open scheduler</Link>
+          <Link className="button secondary" to="/benchmarks">Explore measured results</Link>
+        </div>
       </div>
     </Panel>}
     {view === 'benchmarks' && <Benchmarks runs={runs} />}
@@ -119,7 +126,7 @@ function DemoContent({ view, evidence }: { view: View; evidence: Evidence }) {
       </Table>
     </Panel>}
     {view === 'lineage' && <Panel title="Fixture and execution fingerprints">
-      <p className="mono wrap-token">Fixture SHA-256 {evidence.fixture_sha256}</p>
+      <p className="mono wrap-token fingerprint">Fixture SHA-256 {evidence.fixture_sha256}</p>
       <Table label="Fixture execution fingerprints" headers={['Run', 'Pre-execution schedule', 'Execution record']}>
         {runs.map((run) => <tr key={run.name}><th scope="row">{label(run)}</th>
           <td className="mono wrap-token">{run.schedule_fingerprint}</td><td className="mono wrap-token">{run.execution_fingerprint}</td>

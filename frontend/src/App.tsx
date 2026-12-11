@@ -1,4 +1,4 @@
-import { Activity, ArrowUpRight, BarChart3, Database, FlaskConical, LayoutDashboard, ListOrdered, PanelLeft, Workflow } from 'lucide-react'
+import { Activity, ArrowUpRight, BarChart3, Database, FlaskConical, LayoutDashboard, ListOrdered, PanelLeft, ScanLine, Workflow } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { useApi } from './api'
@@ -28,6 +28,7 @@ export function App() {
   const [collapsed, setCollapsed] = useState(false)
   const mobileToggle = useRef<HTMLButtonElement>(null)
   const primarySidebar = useRef<HTMLElement>(null)
+  const mainContent = useRef<HTMLElement>(null)
   const readiness = useApi<Readiness>('/health/ready', true)
   const status = readiness.data?.status
   const demo = readiness.data?.mode === 'demo'
@@ -40,39 +41,66 @@ export function App() {
 
   useEffect(() => {
     if (!menuOpen) return
-    primarySidebar.current?.querySelector<HTMLElement>('nav a')?.focus()
+    const sidebar = primarySidebar.current
+    const links = sidebar?.querySelectorAll<HTMLAnchorElement>('a')
+    const first = links?.[0]
+    const last = links?.[links.length - 1]
+    sidebar?.querySelector<HTMLElement>('nav [aria-current="page"]')?.focus()
+    if (!sidebar?.contains(document.activeElement)) first?.focus()
     const close = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setMenuOpen(false)
-        mobileToggle.current?.focus()
+        requestAnimationFrame(() => mobileToggle.current?.focus())
+      }
+      if (event.key === 'Tab' && event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last?.focus()
+      }
+      if (event.key === 'Tab' && !event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first?.focus()
       }
     }
+    const desktop = window.matchMedia('(min-width: 721px)')
+    const closeOnDesktop = () => { if (desktop.matches) setMenuOpen(false) }
+    desktop.addEventListener('change', closeOnDesktop)
     document.addEventListener('keydown', close)
-    return () => document.removeEventListener('keydown', close)
+    return () => {
+      desktop.removeEventListener('change', closeOnDesktop)
+      document.removeEventListener('keydown', close)
+    }
   }, [menuOpen])
 
+  function followNavigation() {
+    if (!menuOpen) return
+    setMenuOpen(false)
+    requestAnimationFrame(() => mainContent.current?.focus())
+  }
+
   return <div className={`app-shell ${collapsed ? 'sidebar-collapsed' : ''}`}>
-    <a href="#main-content" className="skip-link">Skip to content</a>
+    <a href="#main-content" className="skip-link" tabIndex={menuOpen ? -1 : undefined}>Skip to content</a>
     <button className={`overlay ${menuOpen ? 'visible' : ''}`} type="button"
-      aria-label="Close navigation" onClick={() => setMenuOpen(false)} />
+      aria-label="Close navigation" tabIndex={-1} onClick={() => {
+        setMenuOpen(false)
+        requestAnimationFrame(() => mobileToggle.current?.focus())
+      }} />
     <aside className={`sidebar ${menuOpen ? 'open' : ''}`} id="primary-sidebar" ref={primarySidebar}>
-      <Link className="brand" to="/" onClick={() => setMenuOpen(false)} aria-label="ParikshakAI home">
-        <span className="brand-mark"><Activity size={22} strokeWidth={2.1} aria-hidden="true" /></span>
-        <div className="brand-copy"><strong>Parikshak<span>AI</span></strong>
-          <span>Adaptive Test Prioritization<br />&amp; Optimization Engine</span></div>
+      <Link className="brand" to="/" onClick={followNavigation} aria-label="ParikshakAI home">
+        <span className="brand-mark"><ScanLine size={17} strokeWidth={1.8} aria-hidden="true" /></span>
+        <div className="brand-copy"><strong>ParikshakAI</strong></div>
       </Link>
       <nav aria-label="Primary navigation">
         {navigation.map(({ to, name, icon: Icon }) =>
-          <NavLink key={to} to={to} end={to === '/'} onClick={() => setMenuOpen(false)}
-            title={name} aria-label={name}><Icon size={18} aria-hidden="true" /><span>{name}</span></NavLink>)}
+          <NavLink key={to} to={to} end={to === '/'} onClick={followNavigation}
+            title={name} aria-label={name}><Icon size={16} strokeWidth={1.7} aria-hidden="true" /><span>{name}</span></NavLink>)}
       </nav>
       <div className="sidebar-footer">
         <Database size={16} aria-hidden="true" /><span>Local workspace</span>
       </div>
     </aside>
-    <div className="workspace">
+    <div className="workspace" inert={menuOpen}>
       <header className="topbar">
-        <div className="flex items-center gap-3">
+        <div className="workspace-header">
           <button type="button" className="button secondary icon-button desktop-toggle"
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-controls="primary-sidebar" aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>
@@ -90,8 +118,8 @@ export function App() {
           <i aria-hidden="true" />{statusLabel}
         </button>
       </header>
-      <main id="main-content" tabIndex={-1} className="content" key={location.pathname}>
-        {demo && <p className="status-chip">Offline demo · Generated fixture</p>}
+      <main ref={mainContent} id="main-content" tabIndex={-1} className="content" key={location.pathname}>
+        {demo && <p className="status-chip demo-indicator">Offline demo · Generated fixture</p>}
         <Suspense fallback={<div className="loading" role="status">Loading page…</div>}>
           <Routes>
             <Route path="/" element={demo ? <Demo view="overview" /> : <Overview readiness={readiness} />} />

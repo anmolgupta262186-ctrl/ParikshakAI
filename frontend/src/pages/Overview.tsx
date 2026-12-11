@@ -29,7 +29,7 @@ function Stat({ label, value, icon: Icon }: {
   label: string; value: number | null | undefined; icon: typeof Database
 }) {
   return <div className="stat-card">
-    <span className="stat-icon"><Icon size={18} aria-hidden="true" /></span>
+    <span className="stat-icon"><Icon size={15} aria-hidden="true" /></span>
     <span>{label}</span><strong>{integer(value)}</strong>
   </div>
 }

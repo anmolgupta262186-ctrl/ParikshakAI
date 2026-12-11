@@ -49,7 +49,7 @@ function ScheduleTable({ items, selected, mandatoryIds }: {
   const label = selected ? 'Selected execution order' : 'Deferred executions'
   if (!items.length) return <Notice>{selected ? 'No executions fit the selection.' : 'All candidates were selected.'}</Notice>
   return <>
-    <Table label={label}
+    <Table label={label} className="schedule-table"
       headers={[...(selected ? ['Rank'] : []), 'Execution ID', 'Test case', 'Failure probability', 'Estimated cost', 'Mandatory']}>
       {items.slice(offset, offset + tableSize).map((item, index) => <tr key={item.execution_id}>
         {selected && <td className="mono">{offset + index + 1}</td>}
@@ -124,7 +124,7 @@ function ScheduleOutput({ result, submitted }: { result: ScheduleResult; submitt
         <div><dt>First detected failure rank</dt><dd>{integer(evaluation.first_failure_rank)}</dd></div>
       </dl>
       <details className="details"><summary>View detected execution IDs</summary>
-        <p className="mono">{result.selected.filter((item) => evaluation.observed_verdicts[item.execution_id] === 1)
+        <p className="mono wrap-token">{result.selected.filter((item) => evaluation.observed_verdicts[item.execution_id] === 1)
           .map((item) => item.execution_id).join(', ') || 'No detected failures.'}</p>
       </details>
     </Panel>}
@@ -255,51 +255,71 @@ function Builder({ config, onSaved, fixtureRows }: { config: Config; onSaved: ()
 
   return <>
     <Panel title="Schedule configuration" description="Choose the candidate cohort, budget, and scheduling methods.">
-      <div className="segmented" role="group" aria-label="Scheduling mode">
-        {config.modes.includes('historical') && <button type="button" aria-pressed={mode === 'historical'} disabled={busy}
-          onClick={() => changeMode('historical')}>Historical replay</button>}
-        <button type="button" aria-pressed={mode === 'custom'} disabled={busy}
-          onClick={() => changeMode('custom')}>Custom candidates</button>
-      </div>
-      {fixtureRows && <button type="button" className="button secondary" disabled={busy}
-        onClick={() => { changeCandidates(fixtureRows); setBudget('2') }}>Load generated pytest candidates</button>}
       <form onSubmit={(event) => void submit(event)}>
-        <fieldset disabled={busy} className="stack">
-          {mode === 'historical' ? <DataState query={datasets} loading="Loading datasets…">{(items) => items.length
-            ? <div className="form-grid">
-              <DatasetSelect datasets={items} value={activeDataset}
-                onChange={(key) => { setDataset(key); setCycle(0); setMandatory('') }} />
-              <HistoricalFields key={activeDataset} dataset={activeDataset} cycle={cycle} setCycle={setCycle}
-                config={config} strategy={strategy} setStrategy={setStrategy} />
-            </div> : <Notice>No datasets are configured.</Notice>}</DataState>
-          : <label className="field"><span>Candidate rows</span>
-            <textarea rows={5} value={candidateText} onChange={(event) => changeCandidates(event.target.value)}
-              placeholder="execution_id,test_case_id,probability,estimated_cost" maxLength={350_000} aria-describedby="candidate-format" />
-            <small id="candidate-format">Enter one comma-separated execution per line, with optional header. A positive integer cost on every row enables cost budgets.</small>
-          </label>}
-          <div className="form-grid">
-            <label className="field"><span>Budget type</span><select value={budgetKind} onChange={(event) => {
-              setBudgetKind(event.target.value as Unit); setSelection('')
-            }}>
-              <option value="count">Execution count</option>
-              {mode === 'custom' && costsAvailable && <option value="cost">Estimated cost units</option>}
-            </select></label>
-            <label className="field"><span>Budget limit</span><input type="number" min="0" max="2000000000"
-              required value={budget} onChange={(event) => setBudget(event.target.value)} /></label>
-            <label className="field"><span>Ordering method</span><select value={order}
-              onChange={(event) => setOrder(event.target.value as Ordering)}>
-              {orderChoices.map((key) => <option key={key} value={key}>{methodName(key)}</option>)}
-            </select></label>
-            <label className="field"><span>Selection method</span><select value={selection}
-              onChange={(event) => setSelection(event.target.value as Selection | '')}>
-              <option value="">Automatic ({methodName(budgetKind === 'count' ? 'probability' : 'knapsack')})</option>
-              {selectionChoices.map((key) => <option key={key} value={key}>{methodName(key)}</option>)}
-            </select></label>
-            <label className="field"><span>Mandatory execution IDs</span><input value={mandatory}
-              onChange={(event) => setMandatory(event.target.value)} placeholder="Comma-separated IDs" maxLength={40_000} /></label>
-            {(order === 'random' || selection === 'random') && <label className="field"><span>Random seed</span>
-              <input type="number" min="0" max="4294967295" value={seed} onChange={(event) => setSeed(event.target.value)} />
+        <fieldset disabled={busy} className="schedule-form" aria-label="Schedule configuration">
+          <div className="schedule-source">
+            <div className="segmented" role="group" aria-label="Scheduling mode">
+              {config.modes.includes('historical') && <button type="button" aria-pressed={mode === 'historical'}
+                onClick={() => changeMode('historical')}>Historical replay</button>}
+              <button type="button" aria-pressed={mode === 'custom'}
+                onClick={() => changeMode('custom')}>Custom candidates</button>
+            </div>
+            <p className="mode-description">{mode === 'historical'
+              ? 'Replay a frozen CI cycle using stored failure probabilities and compare the plan with observed outcomes.'
+              : 'Supply execution IDs and estimated failure probabilities. Add a positive cost to each row to use a cost budget.'}</p>
+            {mode === 'historical' ? <DataState query={datasets} loading="Loading datasets…">{(items) => items.length
+              ? <div className="form-grid">
+                <DatasetSelect datasets={items} value={activeDataset}
+                  onChange={(key) => { setDataset(key); setCycle(0); setMandatory('') }} />
+                <HistoricalFields key={activeDataset} dataset={activeDataset} cycle={cycle} setCycle={setCycle}
+                  config={config} strategy={strategy} setStrategy={setStrategy} />
+              </div> : <Notice>No datasets are configured.</Notice>}</DataState>
+            : <label className="field"><span>Candidate rows</span>
+              <textarea rows={5} value={candidateText} onChange={(event) => changeCandidates(event.target.value)}
+                placeholder="execution_id,test_case_id,probability,estimated_cost" maxLength={350_000} aria-describedby="candidate-format" />
+              <small id="candidate-format">Enter one comma-separated execution per line, with optional header. Costs must be positive integers when using a cost budget.</small>
             </label>}
+            {fixtureRows && <button type="button" className="button secondary fixture-button"
+              onClick={() => { changeCandidates(fixtureRows); setBudget('2') }}>Load generated pytest candidates</button>}
+          </div>
+          <div className="form-grid schedule-options">
+            <fieldset className="schedule-section">
+              <legend>Budget</legend>
+              <div className="form-grid">
+                <label className="field"><span>Budget type</span><select value={budgetKind} onChange={(event) => {
+                  setBudgetKind(event.target.value as Unit); setSelection('')
+                }}>
+                  <option value="count">Execution count</option>
+                  {mode === 'custom' && costsAvailable && <option value="cost">Estimated cost units</option>}
+                </select></label>
+                <label className="field"><span>Budget limit</span>
+                  <span className="budget-input">
+                    <input type="number" min="0" max="2000000000" required value={budget}
+                      onChange={(event) => setBudget(event.target.value)} />
+                    <span aria-hidden="true">{budgetKind === 'count' ? 'executions' : 'units'}</span>
+                  </span>
+                </label>
+              </div>
+            </fieldset>
+            <fieldset className="schedule-section">
+              <legend>Selection and ordering</legend>
+              <div className="form-grid">
+                <label className="field"><span>Selection method</span><select value={selection}
+                  onChange={(event) => setSelection(event.target.value as Selection | '')}>
+                  <option value="">Automatic ({methodName(budgetKind === 'count' ? 'probability' : 'knapsack')})</option>
+                  {selectionChoices.map((key) => <option key={key} value={key}>{methodName(key)}</option>)}
+                </select></label>
+                <label className="field"><span>Ordering method</span><select value={order}
+                  onChange={(event) => setOrder(event.target.value as Ordering)}>
+                  {orderChoices.map((key) => <option key={key} value={key}>{methodName(key)}</option>)}
+                </select></label>
+                <label className="field"><span>Mandatory execution IDs</span><input value={mandatory}
+                  onChange={(event) => setMandatory(event.target.value)} placeholder="Comma-separated IDs" maxLength={40_000} /></label>
+                {(order === 'random' || selection === 'random') && <label className="field"><span>Random seed</span>
+                  <input type="number" min="0" max="4294967295" value={seed} onChange={(event) => setSeed(event.target.value)} />
+                </label>}
+              </div>
+            </fieldset>
           </div>
           <div className="actions form-actions">
             <button className="button primary" disabled={busy || (mode === 'historical' && !cycle)} type="submit">

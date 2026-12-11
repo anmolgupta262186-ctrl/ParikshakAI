@@ -10,12 +10,16 @@ import {
   DataState, DatasetView, Notice, Pager, Panel, Table, decimal, humanize, integer, percent, strategyName,
 } from '../ui'
 
-const colors = ['#55d6be', '#75aeff', '#c899ff', '#fac676', '#fb91a6', '#8ed58b', '#f3f2b8', '#aebbd0']
-const chartGrid = '#2e4056'
-const axis = { fill: '#b7c7da', fontSize: 11 }
+const colors = [
+  'var(--chart-grey)', 'var(--chart-sage)', 'var(--chart-beige)', 'var(--chart-terracotta)',
+  'var(--chart-blue)', 'var(--chart-plum)', 'var(--chart-olive)', 'var(--chart-slate)',
+]
+const linePatterns = [undefined, '9 3', '2 3', '8 3 2 3', '5 3', '12 4', '3 2 1 2', '5 4']
+const chartGrid = 'var(--border)'
+const axis = { fill: 'var(--muted)', fontSize: 11 }
 const tooltip = {
-  contentStyle: { background: '#152237', border: '1px solid #41556f', borderRadius: '8px' },
-  labelStyle: { color: '#eef5ff' },
+  contentStyle: { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '8px' },
+  labelStyle: { color: 'var(--text)' },
 }
 
 function ModelMetrics({ models }: { models: Models }) {
@@ -28,17 +32,17 @@ function ModelMetrics({ models }: { models: Models }) {
     <Panel title="Average precision by evaluation cohort"
       description="Average precision summarizes the precision–recall curve. Model selection used the later validation cohort.">
       <div role="img" aria-label="Horizontal bar chart comparing validation selection and holdout average precision for every strategy"
-        className="chart-scroll"><div className="chart chart-ap">
+        className="chart-scroll" tabIndex={0}><div className="chart chart-ap">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={series} layout="vertical" margin={{ right: 24, bottom: 25 }} accessibilityLayer>
             <CartesianGrid stroke={chartGrid} strokeDasharray="4 4" horizontal={false} />
             <XAxis type="number" domain={[0, 1]} tick={axis} tickFormatter={(value) => percent(Number(value))}
               label={{ value: 'Average precision (%)', position: 'insideBottom', offset: -11, fill: axis.fill }} />
             <YAxis type="category" dataKey="name" width={137} tick={axis} />
-            <Tooltip {...tooltip} cursor={{ fill: '#24364d60' }} formatter={(value) => percent(Number(value))} />
+            <Tooltip {...tooltip} cursor={{ fill: 'var(--surface-raised)' }} formatter={(value) => percent(Number(value))} />
             <Legend verticalAlign="top" />
-            <Bar name="Validation selection AP" dataKey="validation" fill="#739ee8" radius={[0, 3, 3, 0]} />
-            <Bar name="Holdout AP" dataKey="holdout" fill="#55d6be" radius={[0, 3, 3, 0]} />
+            <Bar name="Validation selection AP" dataKey="validation" fill="var(--chart-blue)" radius={[0, 3, 3, 0]} />
+            <Bar name="Holdout AP" dataKey="holdout" fill="var(--chart-sage)" radius={[0, 3, 3, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div></div>
@@ -74,7 +78,7 @@ function RecallCurve({ rows }: { rows: ReplayBudget[] }) {
     description="Pooled recall is the share of observed failures detected across the holdout. Budgets allocate a percentage of each cycle’s execution count.">
     {rows.length ? <>
       <div role="img" aria-label="Line chart of pooled failure recall versus execution-count budget for all benchmark strategies"
-        className="chart-scroll"><div className="chart">
+        className="chart-scroll" tabIndex={0}><div className="chart">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={series} margin={{ top: 12, right: 24, bottom: 20, left: 16 }} accessibilityLayer>
             <CartesianGrid stroke={chartGrid} strokeDasharray="4 4" />
@@ -87,7 +91,7 @@ function RecallCurve({ rows }: { rows: ReplayBudget[] }) {
             <Legend verticalAlign="top" />
             {strategies.map((strategy, index) => <Line key={strategy} name={strategyName(strategy)} dataKey={strategy}
               stroke={colors[index % colors.length]} strokeWidth={2} dot={{ r: 3 }} activeDot={{ r: 5 }}
-              strokeDasharray={strategy === 'random' ? '5 4' : undefined} isAnimationActive={false} />)}
+              strokeDasharray={linePatterns[index % linePatterns.length]} isAnimationActive={false} />)}
           </LineChart>
         </ResponsiveContainer>
       </div></div>
