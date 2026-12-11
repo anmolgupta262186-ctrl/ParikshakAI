@@ -13,6 +13,8 @@ The schedule is a focused 5–7 day target. Milestones are gated by their accept
 | 2026-12-11 | M7 — complete | Versioned monitoring and trigger policy, chronological ABB replay, sequential challenger training, per-policy registry aliases, explicit promotion and rollback, and read-only dashboard evidence. See the protocol in ARCHITECTURE.md and measured results in PROGRESS.md. |
 | 2026-12-11 | M8 — locally verified | Standalone pytest planning and full-suite execution, self-integration and isolated ContextForge evidence, local fixture demo, GitHub Actions and Docker packaging. Measured checks and external validation status are in PROGRESS.md. |
 
+M9A final technical audit and release decision are recorded in [FINAL_AUDIT.md](docs/FINAL_AUDIT.md).
+
 ## Risks and scope decisions
 
 - Published dataset statistics can diverge from the files. Preserve observed executions and record differences in the quality report. Use only independent fixture data for tests.

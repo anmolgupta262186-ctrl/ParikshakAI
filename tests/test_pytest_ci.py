@@ -129,6 +129,30 @@ if os.getenv("EXTRA_PYTEST_FIXTURE"):
     assert run["fallback_reason"] == "candidate collection changed"
     assert run["phases"][0]["exit_status"] == 6
     assert run["required_completed_count"] == 2 and run["exit_status"] == 0
+    # An abnormal process exit after the stale event still fails the CI job.
+    import json
+    phases = read_json(output / "phases.json")
+    phases["phases"][0]["exit_status"] = 124
+    (output / "phases.json").write_text(json.dumps(phases))
+    assert ingest(output, publish=False)["exit_status"] == 124
+
+
+def test_discovery_failure_survives_successful_fallback(tmp_path):
+    target = checkout(tmp_path, """from pathlib import Path
+
+if not Path(".collected").exists():
+    Path(".collected").touch()
+    raise RuntimeError("first collection failed")
+
+def test_recovers(): pass
+""")
+    output = tmp_path / "fallback"
+    code = main(["--repo", str(target.root), "--repository", target.repository, "run",
+                 "--output", str(output), "--history", str(tmp_path), "--mode", "prioritized-full", "--count", "1"])
+    result = read_json(output / "execution.json")
+    assert result["required_completed_count"] == 1
+    assert result["phases"][0]["exit_status"] == 0
+    assert code == result["exit_status"] == 2
 
 
 def test_timeout_records_interrupted_and_missing_candidates(tmp_path):
@@ -142,6 +166,7 @@ def test_b_never_runs(): pass
     plan = make_plan(discover(target, output, 15), tmp_path, count=1)
     run = execute(target, output, 1, "fast-feedback", plan=plan)
     assert run["exit_status"] == 124 and run["manifest_coverage"] == 0
+    assert run["started_count"] == 1
     assert run["interrupted"] == ["test_demo.py::test_a_stalls"]
     assert run["missing"] == ["test_demo.py::test_b_never_runs"]
     assert run["tests"]["test_demo.py::test_a_stalls"]["outcome"] == "interrupted"

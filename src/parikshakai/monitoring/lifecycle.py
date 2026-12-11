@@ -217,7 +217,7 @@ class Lifecycle:
             if (source is None or str(source.version) != self._expected()
                     or version.tags.get("parikshakai.origin") != ORIGIN
                     or run.data.tags.get("parikshakai.eligible") != "true"
-                    or run.data.tags.get("parikshakai.decision") not in {"eligible", "awaiting_approval"}
+                    or run.data.tags.get("parikshakai.decision") not in {"selected", "awaiting_approval"}
                     or str(source.version) != run.data.tags.get("parikshakai.parent_version")
                     or str(source.version) == str(target)):
                 raise ValueError("promotion requires eligible evidence against the current champion")
@@ -225,7 +225,7 @@ class Lifecycle:
                 raise ValueError("promotion cutoff differs from candidate assessment")
             _verified_model(self.tracking, source, self.dataset, self.name)
             _verified_model(self.tracking, version, self.dataset, self.name)
-            self._transition("promote", source, version, reason, cutoff)
+            self._transition("promote", source, version, reason, int(version.tags["parikshakai.cutoff"]))
 
     def rollback(self, target, reason):
         if not reason.strip():

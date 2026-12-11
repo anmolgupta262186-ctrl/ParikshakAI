@@ -722,3 +722,14 @@ history="data/m8-contextforge-repeat"
 ```
 
 The local logs, phase events, manifests, plans, execution fingerprints, demo evidence, hashes, and registry checks are under `data/m8-verification/`. Primary folders are `parikshakai-cold`, `parikshakai-informed`, `contextforge-final`, and `demo-final`. The [README](README.md) contains the reusable CI caller, browser, Docker and pinned industrial reproduction commands.
+
+## 2026-12-11 · M9A final technical audit
+
+The [final audit](docs/FINAL_AUDIT.md) contains the SPEC traceability matrix, findings, release decision, exact verification commands and measured limitations. The audited M8 base is `d28507b16a6074df47c3d818de7c1b4354cab338`. M9A corrected CI exit propagation and started-node counts, required a completed round winner before adaptive promotion, preserved the decision cutoff on manual promotion, and added the frozen-output comparison utility to the release source.
+
+- Locked Python regression passed **159 tests** in **50.61 s** in the working tree and **53.51 s** in the isolated ABB-free checkout. The standalone CI smoke passed in **3.09 s**. Frontend lint and typecheck passed. The clean production build took **639 ms**. Final Playwright runs passed **13 tests**, with 11 industrial cases in **23.4 s** and two offline production cases in **4.8 s**.
+- Fresh pinned fetch and the five-stage fixed DVC recipe reproduced 51,947 holdout forecasts within 1e-12 and all 17,170 non-timing scheduler rows. The final source repeat took **30.71 s**. A cache-restored feature file matched byte-for-byte. The selected tuned XGBoost remained frozen. Smoothed history ranked better on both observed industrial holdouts.
+- The independent adaptive repeat reproduced all four policies' result maps on both datasets, including the cutoff-315 Paint Control replacement. Explicit rollback restored v1 in the audit-only registry. All **113 original** and **32 adaptive replay** hashes matched. The four original alias predictions had maximum absolute difference **0.0**.
+- Both real pytest workloads paid for a second full collection in fast-feedback mode. Setup and call time also rose. The preserved controlled failure moved fifth to first. Neither real suite supplied natural failures or a controlled CI speedup estimate.
+- npm audit returned zero findings. pip-audit returned five unique advisories across two DVC dependencies. Current PyPI releases supplied no fixed upgrade. The source-only publication verdict is conditional on disclosure and trusted local use. General deployment remains on hold. Actionlint and the Compose schema check passed. Docker runtime is blocked and hosted GitHub Actions is pending.
+- Verification evidence stays in ignored `data/m9a/`. ContextForge and original registry aliases were preserved. The audit ends at M9A.

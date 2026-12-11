@@ -231,7 +231,7 @@ def ingest(directory, *, publish=True):
             records[node].extend(runs)
     tests = {}
     for node in sorted(required | manifest | records.keys()):
-        runs = records[node]
+        runs = records.get(node, [])
         reports = [report for _, attempts in runs for attempt in attempts for report in attempt]
         durations = [report["seconds"] for report in reports if valid_seconds(report["seconds"])]
         completed = [status for status, _ in runs if status != "interrupted"]
@@ -250,7 +250,10 @@ def ingest(directory, *, publish=True):
     else:
         completed_required = completed
     coverage_complete = bool(required) and required <= completed_required
-    statuses = [item["exit_status"] for item in phases if not item["stale"]]
+    statuses = [item["exit_status"] for item in phases if not (item["stale"] and item["exit_status"] == 6)]
+    discovery = directory / "discovery.json"
+    if discovery.is_file():
+        statuses.insert(0, read_json(discovery)["exit_status"])
     exit_status = final_status(statuses, coverage_complete, any(
         result["outcome"] in {"error", "failed"} for result in tests.values()))
     actual_estimated_cohort = completed & request["estimated_seconds"].keys()

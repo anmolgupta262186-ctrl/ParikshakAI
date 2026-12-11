@@ -213,7 +213,7 @@ def test_synthetic_promotion_rollback_and_original_alias_preservation(synthetic)
     lifecycle, challenger, store, tracking = synthetic
     with pytest.raises(ValueError, match="approval"):
         lifecycle.promote(challenger.version, "synthetic", approved=False, cutoff=4)
-    lifecycle.promote(challenger.version, "synthetic passed paired policy", approved=True, cutoff=4)
+    lifecycle.promote(challenger.version, "synthetic passed paired policy", approved=True)
     assert str(lifecycle.active()[0].version) == "2"
     lifecycle.rollback("1", "synthetic rollback verification")
     assert str(lifecycle.active()[0].version) == "1"
@@ -221,6 +221,7 @@ def test_synthetic_promotion_rollback_and_original_alias_preservation(synthetic)
     assert [(e["payload"]["action"], e["payload"]["status"]) for e in events] == [
         ("initialize", "committed"), ("promote", "committed"), ("rollback", "committed"),
     ]
+    assert events[1]["payload"]["decision_cutoff"] == events[1]["cutoff"] == 4
     assert events[-1]["payload"]["source_version"] == "2"
     assert events[-1]["payload"]["target_version"] == "1"
     assert str(tracking.resolve_alias("synthetic", "validation-selected").version) == "1"
@@ -245,6 +246,14 @@ def test_invalid_candidate_leaves_champion(synthetic, failure):
         tracking.client.set_model_version_tag(lifecycle.name, challenger.version, "parikshakai.probe_sha256", digest(path))
     with pytest.raises((ValueError, OSError)):
         lifecycle.promote(challenger.version, "invalid", approved=True, cutoff=4)
+    assert str(lifecycle.active()[0].version) == "1"
+
+
+def test_candidate_pending_round_selection_cannot_be_promoted(synthetic):
+    lifecycle, challenger, _, tracking = synthetic
+    tracking.client.set_tag(challenger.run_id, "parikshakai.decision", "eligible")
+    with pytest.raises(ValueError, match="eligible evidence"):
+        lifecycle.promote(challenger.version, "incomplete round", approved=True)
     assert str(lifecycle.active()[0].version) == "1"
 
 

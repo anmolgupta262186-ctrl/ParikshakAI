@@ -130,6 +130,8 @@ def _trial_round(lifecycle, parent, champion, baseline, partitions, cutoff, reci
         elif promotion_mode == "review":
             result.update(decision="awaiting_approval", reasons=["local approval required"])
         else:
+            result["decision"] = "selected"
+            lifecycle.report_run(result["run_id"], result, provenance, result["fit"])
             try:
                 lifecycle.promote(result["version"], "frozen replay policy criteria met", approved=True, cutoff=cutoff)
             except REGISTRY_ERRORS as error:

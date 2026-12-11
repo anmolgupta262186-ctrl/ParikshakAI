@@ -2,6 +2,8 @@
 
 Adaptive Test Prioritization & Optimization Engine. The local dashboard explores frozen ABB model and scheduler benchmarks, replays observed holdout cycles, and schedules custom candidate lists. Start with generated data in the [offline demonstration](#offline-demonstration), or restore the local frozen artifacts for the industrial views.
 
+For the release verdict, dependency advisories, and fresh-checkout verification, see the [final technical audit](docs/FINAL_AUDIT.md).
+
 ## Start locally
 
 From the repository root with Python 3.12.16, uv, Node.js 24.22.3 and npm 11.19.1:
@@ -116,7 +118,7 @@ uv run --locked python -m parikshakai.pytest_ci --repo . --repository ParikshakA
 
 Use exact IDs from `manifest.json` for repeatable `--mandatory` arguments. An unknown mandatory ID or infeasible budget triggers comprehensive validation in `run`. For separate stages, replace `run` with `discover --output DIR`, then `plan --manifest DIR/manifest.json --output DIR --history HISTORY --count N`. Next use `execute --plan DIR/plan.json --output NEW_DIR --mode fast-feedback` with repository arguments. Add `--record-only` to save raw phase results and run `ingest --output NEW_DIR` to publish the corresponding execution JSON. To reproduce ingestion without changing a stored record, use `parikshakai.pytest_ci.runner.ingest(directory, publish=False)`.
 
-- `prioritized-full` executes the ordered selections and deferrals in one pytest session. `fast-feedback` runs selected tests first and uses a separate pytest session for the remaining tests. Session fixtures can run twice. Pytest failures, collection errors, timeouts and unexpected statuses are visible in the final exit status. A valid comprehensive fallback can recover a planning or stale-manifest problem. An execution timeout or other abnormal pytest exit stays visible even if fallback runs.
+- `prioritized-full` executes the ordered selections and deferrals in one pytest session. `fast-feedback` runs selected tests first and uses a separate pytest session for the remaining tests. Session fixtures can run twice. Pytest failures, collection errors, timeouts and unexpected statuses are visible in the final exit status. A valid comprehensive fallback can recover a planning or stale-manifest problem. A failed discovery or abnormal execution exit stays visible even when the comprehensive fallback passes.
 - The manifest freezes repository identity, commit, source-tree fingerprint, UTC cutoff and exact node IDs. History comes from finished, earlier runs for the same repository. Risk uses `(failed runs + 1) / (observed runs + 2)`. The default is 0.5 with stable node-ID tie breaking. New and renamed IDs start cold. Removed IDs stay in historical evidence.
 - Duration is the median of earlier observed pytest setup, call and teardown seconds per candidate, including retries when observed. Tests without applicable timing use a configurable one-second planning estimate. Skips and expected failures supply coverage evidence. Missing and interrupted tests supply no success label. Time budgets apply to estimates for the selected group and have microsecond granularity. The wall-clock timeout applies per invocation.
 - Use dedicated pytest `testpaths`, collection hooks and environment configuration. M8 overrides pytest `addopts` and `PYTEST_ADDOPTS` so flags such as `--exitfirst`, selective `-k` or parallel execution cannot quietly truncate or reorder validation. The integration runs serially and uses ordinary repository pytest fixtures and plugins. Suites that require collection flags or global test ordering can use their normal full-suite job while validating compatibility.
@@ -175,3 +177,11 @@ uv run --locked dvc status
 ```
 
 M8 observes full-feedback, repository-local cohorts. Phase timings depend on fixture lifetime, scheduling order and host load. The controlled failure shows that earlier history can change order. The all-passing real cohorts supply runtime and coverage evidence. Any evaluation of predictive effectiveness needs further prospective runs with natural failures, comparable baselines and a declared evaluation window.
+
+If you also have the trusted frozen reference directory, compare regenerated predictions, metrics, and scheduling decisions with the preserved originals:
+
+```bash
+uv run --locked python scripts/compare-frozen.py /path/to/original/data data/m4-reproduction
+```
+
+Use operator-owned DVC checkouts, caches and model stores. The locked DVC stack includes Python dependencies with open security advisories. The release audit records the affected versions and scope.
