@@ -12,8 +12,8 @@ The schedule is a focused 5–7 day target. Milestones are gated by their accept
 | 2026-12-11 | M6 — complete | Local React dashboard for overview, both scheduling modes, benchmark comparison, registry and lineage. Verified with Playwright against FastAPI and a production-preview replay. Monitoring remains reserved for M7. |
 | 2026-12-11 | M7 — complete | Versioned monitoring and trigger policy, chronological ABB replay, sequential challenger training, per-policy registry aliases, explicit promotion and rollback, and read-only dashboard evidence. See the protocol in ARCHITECTURE.md and measured results in PROGRESS.md. |
 | 2026-12-11 | M8 — locally verified | Standalone pytest planning and full-suite execution, self-integration and isolated ContextForge evidence, local fixture demo, GitHub Actions and Docker packaging. Measured checks and external validation status are in PROGRESS.md. |
-
-M9A final technical audit and release decision are recorded in [FINAL_AUDIT.md](docs/FINAL_AUDIT.md).
+| 2026-12-11 | M9A — complete | Final verification and conditional source-only release decision. See the [final technical audit](docs/FINAL_AUDIT.md). |
+| 2026-12-11 | M9B — complete | Portfolio README, redistribution-safe Playwright gallery, security and licensing disclosures, release inventory, and [publication materials](docs/PUBLICATION.md). |
 
 ## Risks and scope decisions
 
@@ -30,4 +30,4 @@ M9A final technical audit and release decision are recorded in [FINAL_AUDIT.md](
 - M7 uses the previously observed ABB holdouts for exploratory retrospective replay. Follow the frozen comparison protocol and give any future independent assessment a new chronological cohort.
 
 - M8 uses independent fixtures for CI and the offline dashboard. The real suites provide prospective coverage and timing evidence from the current checkouts. The deliberate fixture failure demonstrates ordering. Fresh natural failures and a chronological comparison are prerequisites for effectiveness claims.
-- M8 local checks are complete. Hosted CI requires a published checkout. Container build and runtime checks require Docker Engine, Buildx and Compose. M9 requires explicit direction.
+- M8 local checks are complete. Hosted CI requires a published checkout. Container build and runtime checks require Docker Engine, Buildx and Compose. Source-only publication requires explicit direction. Public deployment remains deferred.

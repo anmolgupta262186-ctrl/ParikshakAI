@@ -121,7 +121,7 @@ Local machine-readable results are retained under the ignored data/m9a directory
 
 ## Verification commands
 
-Commands below use the same entry points, environment, ports and inputs as the audit. In this run `offline` and `industrial` were separate checkouts under `/tmp/parikshakai-m9a.dWBx0D`. To repeat, use fresh directories. Populate the release snapshot from the same base commit plus the listed working-tree changes. The original checksum manifests and MLflow stores are operator-local evidence. The final source snapshot comprised 111 release files, including the two new files. The audit compared each working-tree file with its isolated copy.
+Commands below use the same entry points, environment, ports and inputs as the audit. In this run `offline` and `industrial` were separate temporary checkouts. To repeat, use fresh directories. Populate the release snapshot from the same base commit plus the listed working-tree changes. The original checksum manifests and MLflow stores are operator-local evidence. The final source snapshot comprised 111 release files, including the two new files. The audit compared each working-tree file with its isolated copy.
 
 ```bash
 root="$PWD"
@@ -132,7 +132,7 @@ uv run --locked python scripts/api-smoke.py
 sha256sum -c data/m56-verification/frozen-before.sha256
 sha256sum -c data/m7-verification/replay-artifacts.sha256
 uv run --locked parikshakai tracking verify paintcontrol iofrol
-/tmp/parikshak-actionlint.RwZ6HV/actionlint
+actionlint
 /usr/bin/python3 -c "import json,yaml,jsonschema; jsonschema.validate(yaml.safe_load(open('compose.yaml')),json.load(open('data/m8-verification/compose-spec.json')))"
 git diff --check
 git remote -v
@@ -157,7 +157,7 @@ uv run --locked dvc status
 
 ```bash
 # In the isolated offline checkout
-npm_config_cache=/tmp/parikshak-npm-cache bash scripts/setup.sh
+bash scripts/setup.sh
 export UV_OFFLINE=1 PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/google-chrome
 uv run --locked pytest
 uv run --locked pytest -q tests/test_pytest_ci.py::test_discovery_history_and_prioritized_comprehensive_execution
