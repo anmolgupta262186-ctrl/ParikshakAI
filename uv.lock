@@ -1451,11 +1451,15 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "dvc" },
+    { name = "fastapi" },
     { name = "joblib" },
     { name = "mlflow" },
     { name = "numpy" },
+    { name = "pydantic" },
+    { name = "pyyaml" },
     { name = "scikit-learn" },
     { name = "threadpoolctl" },
+    { name = "uvicorn" },
     { name = "xgboost-cpu" },
 ]
 
@@ -1467,11 +1471,15 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "dvc", specifier = ">=3.60,<4" },
+    { name = "fastapi", specifier = ">=0.167,<1" },
     { name = "joblib", specifier = ">=1.4,<2" },
     { name = "mlflow", specifier = ">=3.9,<4" },
     { name = "numpy", specifier = ">=2,<3" },
+    { name = "pydantic", specifier = ">=2,<3" },
+    { name = "pyyaml", specifier = ">=6,<7" },
     { name = "scikit-learn", specifier = ">=1.6,<1.8" },
     { name = "threadpoolctl", specifier = ">=3,<4" },
+    { name = "uvicorn", specifier = ">=0.56,<1" },
     { name = "xgboost-cpu", specifier = ">=3,<4" },
 ]
 

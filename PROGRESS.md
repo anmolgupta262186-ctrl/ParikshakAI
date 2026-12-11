@@ -448,3 +448,41 @@ To recompute all five stages in the same reproduction paths, run `uv run --locke
 - Created `src/parikshakai/tracking.py`, `src/parikshakai/registry.py`, `tests/test_tracking.py`, `config/m4-reproduction.toml`, `dvc.yaml`, `dvc.lock`, `.dvc/config`, `.dvc/.gitignore`, `.dvcignore` and both `data/raw/*.csv.dvc` pointers.
 - Updated `src/parikshakai/cli.py`, `experiments.py`, `features.py`, `m3_inputs.py`, `replay.py`, `pyproject.toml`, `uv.lock`, `.gitignore`, `SPEC.md`, `ARCHITECTURE.md`, `PLANS.md` and this progress log.
 - M5 can consume experiment, metric, model version, alias, prediction and lineage reads through `TrackingStore`. The aliases describe frozen offline roles. The existing ABB limitations on candidate coverage, verified runtime and selective feedback still apply. The local SQLite store and local file artifacts assume same-host clients. The pyfunc adapter requires the locked project environment and trusted local bundles. No commit, push or upload was performed.
+
+## 2026-12-11 · M5 complete
+
+M5 exposes the frozen ABB benchmarks, label-free scheduling, retrospective evaluation, read-only TrackingStore metadata and recorded DVC lineage through FastAPI. The application stores saved schedule requests and results in its own SQLite database. The M2 and M3 inputs, registered roles, and benchmark protocol are unchanged.
+
+- `UV_CACHE_DIR=.uv-cache UV_OFFLINE=1 uv sync --locked` succeeded in Python 3.12.16. FastAPI 0.167.0, Uvicorn 0.56.0, Pydantic and PyYAML were already in the M4 dependency graph and now have direct declarations.
+- `UV_CACHE_DIR=.uv-cache MLFLOW_DISABLE_TELEMETRY=1 MLFLOW_DISABLE_AGENT_HINT=1 uv run --locked pytest --tb=short` passed **125 tests in 28.12 s** with the same two dependency warning types as M4. The 19 API cases use a seven-row independent data fixture and temporary SQLite stores.
+- `UV_CACHE_DIR=.uv-cache MLFLOW_DISABLE_TELEMETRY=1 MLFLOW_DISABLE_AGENT_HINT=1 uv run --locked python scripts/api-smoke.py` started Uvicorn on an ephemeral loopback port. It verified replay, custom cost scheduling, infeasible mandatory requirements, saved result retrieval, CSV download, deletion, 14 historical MLflow runs, four versions, alias resolution and five recorded pipeline stages. The session sandbox required socket permission for both the HTTP smoke and the ASGI test thread wakeups.
+- SHA-256 verification matched all **113 files** captured across raw inputs and pointers, normalized snapshots, and M2/M3 outputs. `dvc status` reports modified `src/parikshakai` and `uv.lock` dependencies for each stage. The M4 lock and reproduction outputs were retained and the pipeline was not rerun.
+
+Warm sequential timings in milliseconds across 40 samples per operation. Loopback round-trip includes creating a connection, request and response serialization, reading and parsing the response, and the service work. Direct scheduler timings use prepared candidate objects and cover selection, ordering and the scheduler’s result construction.
+
+| Operation | HTTP median | HTTP p95 | Direct median | Direct p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Dataset list | 1.3805 | 2.2528 | — | — |
+| Seven model metrics | 4.2943 | 5.1067 | — | — |
+| 50 benchmark cycle rows | 4.3031 | 5.0518 | — | — |
+| Historical count schedule, 38 candidates | 2.5324 | 2.9326 | 0.0927 | 0.1114 |
+| Custom Knapsack schedule, 200 synthetic candidates | 13.6976 | 15.6833 | 9.0681 | 10.4156 |
+
+Cold readiness validated both frozen holdouts in a **1,141.25 ms** HTTP round trip. Measurements describe this host and these read/scheduling requests. No model fit or prediction inference ran through the service. The readiness check covers the frozen ABB data, and optional MLflow reads report their own availability.
+
+## 2026-12-11 · M6 complete
+
+The dark local dashboard provides Overview, Test Scheduler, Benchmark Explorer, Model Registry, Data Lineage and an M7 Monitoring placeholder. It reads actual FastAPI responses. The overview shows 57,854 executions across 672 CI cycles, three MLflow experiments including the empty default, 14 historical runs, four registered versions and five recorded DVC stages. Benchmark comparisons include every frozen strategy and the random baseline. The local scheduler supports replay, custom estimates, selectable algorithms, mandatory IDs, count and custom cost budgets, schedule history, and JSON/CSV export.
+
+| Check | Command and measured result |
+| --- | --- |
+| Locked dependencies | `UV_CACHE_DIR=.uv-cache UV_OFFLINE=1 uv sync --locked` succeeded. `npm --prefix frontend ci --offline --no-audit --no-fund` with the populated task cache installed 215 packages. The frontend used Node.js 24.22.3 and npm 11.19.1. |
+| Python regression | `UV_CACHE_DIR=.uv-cache MLFLOW_DISABLE_TELEMETRY=1 MLFLOW_DISABLE_AGENT_HINT=1 uv run --locked pytest` passed **125 tests in 36.03 s**. The two warnings come from the existing SQLAlchemy loader and MLflow pyfunc input-example behavior. |
+| Browser | `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/google-chrome npm --prefix frontend run test:e2e` passed **9 tests in 30.5 s** using Chrome 158.0.8127.107 and Playwright 1.66.0. Both scheduling modes, budget changes, mandatory conflicts, export, history, comparison, registry, lineage, degraded artifacts and responsive navigation were exercised. The tests used two localhost FastAPI processes, including one intentionally configured with missing frozen reports and MLflow data. A browser connection-abort test verified retry. |
+| Frontend checks | `npm --prefix frontend run lint`, `npm --prefix frontend run typecheck` and `npm --prefix frontend run build` succeeded. Vite 8.4.2 built in **736 ms**. The main JavaScript chunk is **281.17 kB (90.16 kB gzip)**, CSS is **18.10 kB (5.00 kB gzip)**, and the lazy benchmark chunk is **466.95 kB (131.20 kB gzip)**. |
+| Production smoke | Served the built Vite application on port 5173, FastAPI on 8000 and MLflow on 5000, all on `127.0.0.1`. MLflow served a temporary copy of the historical tracking store. FastAPI resolved both Paint Control aliases over HTTP. A Chromium browser generated and rendered a Paint Control cycle 300 count schedule for 10 executions through the built application. |
+| Artifact preservation | `sha256sum -c data/m56-verification/frozen-before.sha256` matched all 113 original files. The DVC manifests, pinned ABB source configuration and recorded reproduction recipe also match their tracked versions. |
+
+The API latency measurements are in the M5 entry. The ignored `data/m56-verification/` directory contains the measurement and regression logs, production smoke output, and the starting checksums. Exact setup, service commands, localhost URLs and configuration overrides are in [README.md](README.md).
+
+The ABB benchmark remains retrospective and covers observed executions. Cost-based scheduling requires custom integer estimates with consistent units. DVC reports the changed application source and uv lock as modified pipeline dependencies, so the dashboard describes the recorded M4 reproduction. No ABB models were retrained and no additional industrial datasets were downloaded. This completes the local M6 handoff for a separately authorized M7.

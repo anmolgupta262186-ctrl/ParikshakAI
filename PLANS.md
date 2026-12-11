@@ -8,8 +8,8 @@ The schedule is a focused 5–7 day target. Milestones are gated by their accept
 | 3 | M2 — complete | Thirteen cycle-frozen features; three baselines, logistic regression, random forest and default/tuned CPU XGBoost; chronological calibration and validation-only decisions; frozen holdout benchmarks and CLI bundles. Five sequential tuning trials per dataset, at most four training threads. Measured results are in PROGRESS.md. |
 | 4 | M3 — complete | Separate budgeted selection and ordering, validate the frozen M2 artifacts, and replay both ABB holdouts at five count budgets. Verify cost optimization on synthetic fixtures, including bounded exact Knapsack and greedy fallback. See [M3 results and commands](PROGRESS.md#2026-12-11--m3-complete). |
 | 5–7 | M4 — complete | Import the frozen strategy results into local MLflow, register the validation-selected bundles and historical references, add optional live tracking, and verify the DVC graph against M2 and M3. See [M4 results and commands](PROGRESS.md#2026-12-11--m4-complete). |
-| Later | M5 | Backend for ranking, scheduling and experiment and registry reads. |
-| Later | M6 | Frontend for candidate, schedule and model visibility. |
+| 2026-12-11 | M5 — complete | Versioned localhost API for frozen artifacts, both scheduling modes, SQLite history, MLflow metadata and DVC lineage. Verified with the full Python suite and loopback HTTP. |
+| 2026-12-11 | M6 — complete | Local React dashboard for overview, both scheduling modes, benchmark comparison, registry and lineage. Verified with Playwright against FastAPI and a production-preview replay. Monitoring remains reserved for M7. |
 | Later | M7 | Drift monitoring, adaptive retraining, model promotion and rollback. |
 
 ## Risks and scope decisions

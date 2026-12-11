@@ -69,7 +69,7 @@ Each database contains one dataset, identified by the key in its provenance meta
 
 ## Downstream boundaries
 
-M2 experiment code builds features from eligible executions, cross-checks the M1 view and keeps labels separate from estimator inputs. M3 consumes candidate IDs, scores, caller-supplied pre-execution cost estimates and an explicit budget. Future CI integration will collect observed results and export decisions. The future service and UI expose decisions and lifecycle status. Tracking, drift detection, candidate evaluation, model promotion and rollback belong to the model lifecycle layer. [SPEC.md](SPEC.md) defines acceptance for each stage.
+M2 experiment code builds features from eligible executions, cross-checks the M1 view and keeps labels separate from estimator inputs. M3 consumes candidate IDs, scores, caller-supplied pre-execution cost estimates and an explicit budget. Future CI integration will collect observed results and export decisions. The local API exposes scheduling decisions and recorded lifecycle metadata. Tracking, drift detection, candidate evaluation, model promotion and rollback belong to the model lifecycle layer. [SPEC.md](SPEC.md) defines acceptance for each stage.
 
 ## M2 history feature schema (`m2-history-v1`)
 
@@ -164,3 +164,33 @@ flowchart LR
 Raw CSV pointers live in `data/raw/`. `config/abb.toml` supplies the upstream revision, SHA-256 pins, sizes, and split policy. `dvc.lock` records DVC hashes for the inputs, source, parameters, dependency lock and artifacts for each stage. Ingestion verifies the SHA-256 pins. The feature manifest adds snapshot and feature digests. Frozen training and evaluation reports bind each model and holdout to that manifest, and the scheduling fingerprints identify the predictions consumed. There is no configured DVC remote.
 
 Each stage owns a separate output directory under `data/m4-reproduction/`. DVC runs the existing CLI with separate snapshot, feature, trained-bundle and evaluation paths. The training stage fits each of the seven strategies with seed 42, using only the winning configuration recorded per dataset for tuned XGBoost. It verifies that validation reproduces the frozen strategy. Timing and measurement metadata are specific to the run. Commands, tolerances and verification results are in [PROGRESS.md](PROGRESS.md).
+
+
+## M5 local API
+
+`parikshakai.api.app:create_app` wires the versioned FastAPI routes with operator settings, artifact readers, a read-only registry projection of TrackingStore, scheduling and export adapters, and a separate application SQLite store. The ASGI app is served on loopback. OpenAPI and interactive documentation are available at `/openapi.json` and `/docs`.
+
+| API group under `/api/v1` | Routes |
+| --- | --- |
+| System | `GET /health/live`, `/health/ready`, `/config` |
+| Datasets | `GET /datasets`, `/datasets/{dataset}/quality`, `/partitions`, `/provenance` under the dataset, and `/features` |
+| Benchmark reports | `GET /benchmarks`, `/benchmarks/scalability`, and `/datasets/{dataset}/models`, `/benchmarks`, `/benchmarks/{report}` under the dataset |
+| Replay inputs | `GET /datasets/{dataset}/cycles` and `/datasets/{dataset}/cycles/{cycle}/candidates?strategy=…` |
+| Schedule operations | `POST /schedules`, `POST /schedules/export?format=json\|csv`, `GET /schedules`, `GET /schedules/{id}`, `GET /schedules/{id}/export`, and `DELETE /schedules/{id}` |
+| MLflow | `GET /tracking/experiments`, `/tracking/experiments/{id}/runs`, `/tracking/runs/{id}`, `/registry/{dataset}/versions`, and `/registry/{dataset}/aliases/{alias}` |
+| DVC | `GET /lineage/pipeline` |
+
+Historical scheduling covers the observed executions of a selected frozen holdout cycle. The service reuses the M3 validator and checks the resulting fingerprints against the recorded M3 manifest. Cached reads invalidate when input file metadata changes. The scheduler receives scores and identities. Historical verdicts are attached after scheduling in the response’s retrospective evaluation. Count budgets count executions. Custom costs use the caller's integer units. Existing selection and ordering methods, mandatory constraints and the bounded Knapsack fallback are available through typed requests.
+
+Dataset, strategy, report, alias and record identifiers map to configured resources. Scheduling accepts JSON up to 1 MiB, up to 2,000 custom candidates and up to 2,000 mandatory IDs. Offset pages have a 200-record maximum. Errors use an `error` object with `code`, `message` and optional `details`. Infeasible mandatory budgets return HTTP 409. Liveness tracks the process. Readiness checks configured frozen dataset cohorts and is independent of MLflow. The DVC endpoint reads the existing manifests and comparison report and labels the results as the recorded M4 reproduction.
+
+The default application store is `data/app/schedules.db`. The `schedules` table holds the record ID, UTC creation time, mode, optional dataset and strategy, request JSON, and result JSON including input fingerprints, evaluation and execution order. An index supports newest-first history. SQLite operations use bound parameters and explicit transactions. Unsaved scheduling and export work without the application store.
+
+
+## M6 dashboard
+
+The Vite application in `frontend/` uses React Router for Overview, Test Scheduler, Benchmark Explorer, Model Registry, Data Lineage and Monitoring. A typed API client and shared response shapes connect those pages to the versioned API. The client cancels obsolete reads when the dataset or view changes. Recharts comparison views load on the benchmark route. Tables provide readable comparison values alongside the chart descriptions, axes and legends.
+
+The scheduler submits historical or custom requests to M5. It shows selected and deferred candidates in pages and keeps retrospective outcomes in a separate evaluation panel. Saved results are served by the application store. JSON exports preserve the displayed result. The CSV exporter emits plan membership, order, estimates and mandatory flags. Data lineage reads the pinned source and recorded pipeline evidence. Registry pages show aliases and metadata from TrackingStore. Benchmark reads continue during a registry outage. Monitoring is a placeholder for M7.
+
+[Local setup and commands](README.md) · [Measured verification](PROGRESS.md)
